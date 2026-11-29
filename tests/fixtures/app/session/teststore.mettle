@@ -1,7 +1,4 @@
 // TEST-ONLY SesStore for tests/fixtures/app/session: a fixed table of records behind
-// one mutex, so worker threads, the hub thread and the timer thread can share it.
-// raize ships no store (sessions live in the app's database); this file is not part
-// of any package and is never exported.
 
 import "std/mem";
 import "std/thread";
@@ -10,9 +7,9 @@ import "raize_session/ses/session";
 const FX_CAP: int32 = 256;
 
 export struct FxStore {
-  recs: SesRecord*;   // FX_CAP records
-  used: bool*;        // FX_CAP flags
-  lock: int64;        // mutex
+  recs: SesRecord*;
+  used: bool*;
+  lock: int64;
 }
 
 var g_fx: FxStore;

@@ -1,8 +1,4 @@
-// probe_auth_reexport — a consumer that imports ONLY framework/middleware/auth
-// still sees the moved token parser (Mettle imports are transitive), so the
-// auth_token.mettle split is invisible to callers.
-//
-//   -> scheme=[Bearer] token=[abc] code=0 (exit 0)
+// probe_auth_reexport: a consumer that imports ONLY framework/middleware/auth
 import "std/io";
 import "std/mem";
 import "raize_core/str/str";
@@ -21,7 +17,6 @@ fn main() -> int32 {
   var tok: string = rz_str_empty();
   var found: int32 = rz_auth_bearer_token(&req, &tok);
   println("scheme=[{RZ_AUTH_SCHEME_BEARER}] token=[{tok}] found={found}");
-  // and the hook types still line up for an app that installs its own verifier
   var a: RzAuth* = rz_auth_new();
   if (a == 0) { return 3; }
   defer rz_auth_free(a);

@@ -1,16 +1,4 @@
-// probe_abi_hook_shapes — the hook signature every middleware uses, compiled
-// and run for real.
-//
-// Both hooks are called through function pointers held in a config struct, from
-// a module that did not define them, and both callees make cross-module calls
-// of their own. Pointer arguments, int32 returns — no aggregate anywhere in the
-// signature. This is the shape auth.mettle ships
-// (`fn(RzRequest*, string*) -> int32` extractor,
-//  `fn(RzContext*, string*, rawptr*) -> int32` verifier).
-//
-//   ./mettle-build/bin/mettle --build tests/fixtures/middleware/probe_abi_hook_shapes.mettle -o build/probe_abi_hook_shapes
-//   ./build/probe_abi_hook_shapes
-//   -> found=1 token=[good] verdict=200 principal=1
+// probe_abi_hook_shapes: the hook signature every middleware uses, compiled
 import "std/io";
 import "std/mem";
 import "raize_core/str/str";

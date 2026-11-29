@@ -1,22 +1,4 @@
-// tests/fixtures/middleware/wire — the middleware chain, driven natively.
-//
-// No sockets here: this fixture builds a request, a response and a context in
-// memory and runs the *compiled* chain over them, the way the server does. It
-// is the link-time and codegen proof (the interpreter cannot run every arm —
-// it skips clock_gettime, and an indirect call returning a struct traps
-// there), and it is the regression harness for the six middleware files:
-//
-//   recover -> logging -> cors -> auth -> terminal
-//
-// Note the order: logging is *outside* recovery, so a recovered 500 is logged
-// with the byte count of the body that actually goes on the wire.
-//
-// Build and run from the repo root:
-//   ./mettle-build/bin/mettle --build tests/fixtures/middleware/wire.mettle -o build/rz_mw_wire
-//   ./build/rz_mw_wire
-//
-// Every line is PASS/FAIL; the last line is `failures=N`, and the exit status
-// is 1 when N != 0.
+// tests/fixtures/middleware/wire: the middleware chain, driven natively.
 
 import "std/io";
 import "std/mem";
@@ -36,7 +18,7 @@ const WIRE_TOKEN: string = "good";
 
 var g_chain: RzChain* = 0;
 var g_failures: int32 = 0;
-var g_next_calls: int32 = 0;      // is the terminal reached?
+var g_next_calls: int32 = 0;
 
 fn check(name: string, ok: bool) {
   if (ok) {
@@ -65,25 +47,16 @@ fn check_int(name: string, got: int64, want: int64) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// The verifier hook: one function, taken through the config's function pointer.
-// Signature is pointer-only on purpose (see auth.mettle's ABI note).
-// ---------------------------------------------------------------------------
-
 fn wire_verify(ctx: RzContext*, token: string*, principal: rawptr*) -> int32 {
   if (token == 0) { return 401; }
   if (!rz_str_eq(*token, WIRE_TOKEN)) { return 401; }
-  if (principal != 0) { *principal = (rawptr)ctx; }   // "the user is the context here"
+  if (principal != 0) { *principal = (rawptr)ctx; }
   return 200;
 }
 
 fn wire_verify_bug(ctx: RzContext*, token: string*, principal: rawptr*) -> int32 {
-  return 999;   // not a verdict: must become a 500, not a 401
+  return 999;  // not a verdict: must become a 500, not a 401
 }
-
-// ---------------------------------------------------------------------------
-// The terminal: a tiny router.
-// ---------------------------------------------------------------------------
 
 fn wire_terminal(ctx: RzContext*) -> int32 {
   g_next_calls = g_next_calls + 1;
@@ -93,19 +66,16 @@ fn wire_terminal(ctx: RzContext*) -> int32 {
     return rz_ctx_text(ctx, 200, "ok\n");
   }
   if (rz_str_eq(path, "/secret")) {
-    // only reachable past auth; reports the principal auth installed
     if (ctx->user == 0) { return rz_ctx_text(ctx, 500, "no principal\n"); }
     return rz_ctx_text(ctx, 200, "secret\n");
   }
   if (rz_str_eq(path, "/boom")) {
-    // a handler fault: the detail must not reach the client
     rz_buf_add(ctx->resp->body, "hunter2 db password at handlers/boom.mettle:42\n");
     ctx->resp->status = 500;
     ctx->status = 500;
     return 500;
   }
   if (rz_str_eq(path, "/inject")) {
-    // response splitting attempt: a header value built from request data
     var rc: int32 = rz_hdr_set(ctx->resp, "X-Echo", "v\r\nX-Injected: 1");
     if (rc != RZ_HDR_REJECTED) { return rz_ctx_text(ctx, 500, "guard did not fire\n"); }
     return rz_ctx_text(ctx, 200, "refused\n");
@@ -113,17 +83,13 @@ fn wire_terminal(ctx: RzContext*) -> int32 {
   return rz_ctx_text(ctx, 404, "not found\n");
 }
 
-// ---------------------------------------------------------------------------
-// Requests are built by hand: the parser is another module's test surface.
-// ---------------------------------------------------------------------------
-
 struct WireReq {
   verb: string;
   path: string;
   origin: string;
-  acrm: string;      // Access-Control-Request-Method
-  auth: string;      // Authorization
-  auth2: string;     // a second Authorization (duplicate-credential case)
+  acrm: string;
+  auth: string;
+  auth2: string;
 }
 
 fn wire_req_new() -> WireReq {
@@ -144,9 +110,6 @@ fn wire_add(req: RzRequest*, name: string, value: string) {
   req->header_count = at + 1;
 }
 
-// Runs one request through the mounted chain. Returns the chain's answer (the
-// number the server would treat as a handler result). The arena is created and
-// freed per request, exactly like rz_conn_serve does.
 fn wire_run(w: WireReq, out_body: RzBuf*) -> int32 {
   var arena: RzArena* = rz_arena_new();
   if (arena == 0) { return -1; }
@@ -165,7 +128,6 @@ fn wire_run(w: WireReq, out_body: RzBuf*) -> int32 {
   if (w.auth.length > 0) { wire_add(&req, "Authorization", w.auth); }
   if (w.auth2.length > 0) { wire_add(&req, "Authorization", w.auth2); }
   var st: int32 = rz_chain_serve(g_chain, &ctx);
-  // hand the body/status back to the caller before the response is freed
   out_body->len = 0;
   if (resp->body != 0) { rz_buf_add(out_body, rz_buf_str(resp->body)); }
   if (st == 0 && ctx.aborted) { return resp->status; }
@@ -174,7 +136,6 @@ fn wire_run(w: WireReq, out_body: RzBuf*) -> int32 {
 }
 
 fn main() -> int32 {
-  // ---- configuration, in the order an app does it -------------------------
   var rec: RzRecover* = rz_recover_new();
   var log: RzLog* = rz_log_new();
   var cors: RzCors* = rz_cors_new();
@@ -185,7 +146,6 @@ fn main() -> int32 {
   }
   var rc0: int32 = rz_recover_use(rec);
   rc0 = rz_log_use(log);
-  // one exact origin plus credentials: the wildcard rule is in force
   rc0 = rz_cors_set_origin(cors, WIRE_ORIGIN);
   rc0 = rz_cors_set_credentials(cors, true);
   rc0 = rz_cors_use(cors);
@@ -196,14 +156,12 @@ fn main() -> int32 {
     println("FAIL  middleware config rc={rc0}");
     return 2;
   }
-  // the wildcard rule is refused at startup, not at request time
   var bad: RzCors* = rz_cors_new();
   if (bad == 0) { return 3; }
-  var _brc: int32 = rz_cors_set_credentials(bad, true);   // origin stays "*"
+  var _brc: int32 = rz_cors_set_credentials(bad, true);
   check_int("cors: credentials + \"*\" is refused by use()", (int64)rz_cors_use(bad), -1);
   rz_cors_free(bad);
   
-  // ---- the chain ----------------------------------------------------------
   g_chain = rz_chain_new();
   if (g_chain == 0) { return 4; }
   var c0: int32 = rz_chain_add(g_chain, "recover", &rz_mw_recover);
@@ -225,10 +183,6 @@ fn main() -> int32 {
   if (body == 0) { return 6; }
   defer rz_buf_free(body);
 
-  // ---- the clock ----------------------------------------------------------
-  // Monotonic source: std/bench -> clock_gettime(CLOCK_MONOTONIC) on Linux,
-  // QueryPerformanceCounter on Windows. Printed so the run can be compared with
-  // /proc/uptime (a wall clock would print ~1.7e15, the epoch in us).
   check("clock: present", rz_log_clock_ok());
   var t0: int64 = rz_log_now_us();
   var spin: int64 = 0;
@@ -239,7 +193,6 @@ fn main() -> int32 {
   check("clock: never goes backwards", t1 >= t0);
   check("clock: is not the epoch (wall clock would be ~1.7e15)", t0 > 1000000000 && t0 < 100000000000000);
 
-  // ---- 200: everything passes --------------------------------------------
   g_next_calls = 0;
   var w: WireReq = wire_req_new();
   w.auth = "Bearer good";
@@ -251,7 +204,6 @@ fn main() -> int32 {
   check_int("logging: one line written", (int64)ls.lines, 1);
   check_int("logging: no missing clock", (int64)ls.clock_missing, 0);
 
-  // ---- auth ---------------------------------------------------------------
   w = wire_req_new();
   w.path = "/secret";
   st = wire_run(w, body);
@@ -263,10 +215,7 @@ fn main() -> int32 {
   st = wire_run(w, body);
   check_int("GET /secret with a valid token -> 200", (int64)st, 200);
   check_eq("authorised body", rz_buf_str(body), "secret\n");
-  // the verifier is taken through a function pointer installed by this module:
-  // if the hook signature regressed, this is where it would die.
 
-  // ---- CORS ---------------------------------------------------------------
   w = wire_req_new();
   w.verb = "OPTIONS";
   w.path = "/secret";
@@ -276,7 +225,6 @@ fn main() -> int32 {
   check_int("preflight -> 204", (int64)st, 204);
   check_int("preflight body is empty", (int64)body->len, 0);
 
-  // ---- recovery -----------------------------------------------------------
   w = wire_req_new();
   w.path = "/boom";
   w.auth = "Bearer good";
@@ -288,7 +236,6 @@ fn main() -> int32 {
   var rs: RzRecoverStats = rz_recover_stats(rec);
   check_int("recovery: one failure handled", (int64)rs.handled, 1);
 
-  // ---- response splitting -------------------------------------------------
   w = wire_req_new();
   w.path = "/inject";
   w.auth = "Bearer good";
@@ -297,9 +244,6 @@ fn main() -> int32 {
             (int64)st, 200);
   check_eq("refused value never reached the table", rz_buf_str(body), "refused\n");
 
-  // ---- auth failure is not a 500; a verifier bug is ------------------------
-  // (the 403 arm is exercised in auth.mettle's unit tests; here the point is
-  // that recovery runs *outside* auth and does not rewrite a 401)
   w = wire_req_new();
   w.path = "/ok";
   w.auth = "Bearer wrong";
@@ -307,7 +251,6 @@ fn main() -> int32 {
   check_int("wrong token -> 401 (not rewritten to 500 by recovery)", (int64)st, 401);
   check_eq("401 keeps its own body", rz_buf_str(body), RZ_AUTH_BODY_UNAUTHORIZED);
 
-  // a verifier bug returns 999: 500, and the client sees the generic body
   rc0 = rz_auth_set_verifier(authn, &wire_verify_bug);
   w = wire_req_new();
   w.path = "/secret";
@@ -318,18 +261,15 @@ fn main() -> int32 {
   var bs: RzAuthStats = rz_auth_stats(authn);
   check_int("auth: verifier bug counted", (int64)bs.verifier_bug, 1);
 
-  // ---- the header guard, directly -----------------------------------------
   check("guard: CRLF refused", !rz_hdr_crlf_ok("a\r\nX: 1"));
   check("guard: bare LF refused", !rz_hdr_crlf_ok("a\nX: 1"));
   check("guard: plain value accepted", rz_hdr_crlf_ok("text/plain; charset=utf-8"));
 
-  // ---- auth totals, now that every arm has run ----------------------------
   var as: RzAuthStats = rz_auth_stats(authn);
   check_int("auth: four allows (ok, secret, boom, inject)", (int64)as.allowed, 4);
   check_int("auth: two denies (no token, then a wrong token)", (int64)as.unauthorized, 2);
   check_int("auth: one verifier bug", (int64)as.verifier_bug, 1);
 
-  // ---- stats --------------------------------------------------------------
   var chs: RzChainStats = rz_chain_stats(g_chain);
   check_int("chain: requests served", (int64)chs.runs, 8);
   check_int("chain: nothing refused", (int64)chs.refused, 0);

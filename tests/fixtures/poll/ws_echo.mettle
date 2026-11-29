@@ -1,17 +1,4 @@
-// tests/fixtures/poll/ws_echo — a WebSocket echo server on one epoll thread.
-//
-// The first end-to-end use of framework/poll and framework/ws over real
-// sockets (tests/integration/ws.sh drives it with a Python client):
-//
-//   * the listening socket and every client are nonblocking, in one epoll set
-//   * the HTTP upgrade is parsed with the framework parser (rz_parse) and
-//     answered by rz_ws_write_101; other requests get 400/405/426 and close
-//   * text and binary messages are echoed; "broadcast:<x>" goes to everyone
-//   * a ticker thread posts to the loop's mailbox every 100 ms, and the loop
-//     sends "tick <n>" to every client: the cross-thread wake path
-//   * partial writes are finished on EPOLLOUT
-//
-// Run: ./build/ws_echo [port]
+// tests/fixtures/poll/ws_echo: a WebSocket echo server on one epoll thread.
 
 import "std/io";
 import "std/mem";
@@ -34,11 +21,11 @@ const MSG_TICK: int32 = 1;
 struct EchoSlot {
   fd: int64;
   used: bool;
-  http: RzBuf*;          // request head until the upgrade
-  ws: RzWsConn*;            // after the upgrade
-  out: RzBuf*;           // pre-upgrade output (101 or refusal)
-  closing: bool;            // close once output is flushed
-  want_out: bool;           // registered for EPOLLOUT
+  http: RzBuf*;
+  ws: RzWsConn*;
+  out: RzBuf*;
+  closing: bool;
+  want_out: bool;
 }
 
 var g_poll: RzPoll* = 0;
@@ -64,8 +51,6 @@ fn slot_close(i: int32) {
   memset((rawptr)s, 0, sizeof(EchoSlot));
 }
 
-// Writes as much pending output as the socket takes. Closes the slot when it
-// is finished and the output is empty.
 fn slot_flush(i: int32) {
   var s: EchoSlot* = &g_slots[i];
   var out: RzBuf* = slot_out(s);
@@ -121,7 +106,6 @@ fn on_message(ctx: rawptr, op: int32, payload: string) -> int32 {
   return rz_ws_conn_send(s->ws, op, payload);
 }
 
-// Handles bytes before the upgrade. Returns false when the slot was closed.
 fn slot_http(i: int32, p: uint8*, n: int64) {
   var s: EchoSlot* = &g_slots[i];
   rz_buf_add_bytes(s->http, p, n);

@@ -1,14 +1,4 @@
-// tests/fixtures/hub/app — WebSockets mounted on the real raize server.
-//
-// The same behaviour as tests/fixtures/poll/ws_echo (so the same Python
-// client checks it), but through the framework: the blocking HTTP workers
-// route GET /socket to rz_hub_upgrade, which hands the socket to the hub
-// thread. Plain HTTP keeps working on the same port (GET / -> "ok").
-//
-//   echo text/binary; "broadcast:<x>" -> every socket; a ticker thread calls
-//   rz_hub_post_broadcast("tick <n>") every 100 ms (the any-thread API)
-//
-// Run: ./build/hub_app [port]
+// tests/fixtures/hub/app: WebSockets mounted on the real raize server.
 
 import "std/io";
 import "std/mem";

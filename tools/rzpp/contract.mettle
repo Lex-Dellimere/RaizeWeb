@@ -1,9 +1,7 @@
-// tools/rzpp/contract — the `///` contracts on generated app-facing functions
-// (DECISIONS.md D5, A8): every parameter named under `in:`, a real `example:`.
+// tools/rzpp/contract: the `///` contracts on generated app-facing functions
 
 import "raize_core/str/str";
 
-// One `in:` line: the first is "/// in:      name  what", the rest are indented.
 export fn rzpp_in(b: RzBuf*, name: string, what: string) {
   if (b->len == 0) { rz_buf_add(b, "/// in:      "); } else { rz_buf_add(b, "///          "); }
   rz_buf_add(b, "{name}  {what}\n");
@@ -25,7 +23,6 @@ export fn rzpp_glue(out: RzBuf*, what: string) {
   rz_buf_add(out, "/// internal: generated glue. {what}\n");
 }
 
-// A literal of a field or payload type, for examples.
 export fn rzpp_sample(t: string) -> string {
   if (rz_str_eq(t, "string")) { return "\"text\""; }
   if (rz_str_eq(t, "bool")) { return "true"; }

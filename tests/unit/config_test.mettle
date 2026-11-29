@@ -1,26 +1,12 @@
-// raize/config tests — defaults, the exact RAIZE_* overlay, strict parsing,
-// the pre-bind checks, freeze, and the server-opts mapping.
-//
-//   ./mettle-build/bin/mettle test tests/unit/config_test.mettle
-//
-// The environment is injected. The compile-time interpreter cannot call getenv
-// (it stubs C functions), so the tests install a table-backed env provider. The
-// production provider is exercised by tests/integration/config.sh.
+// raize/config tests: defaults, the exact RAIZE_* overlay, strict parsing,
 
 import "std/mem";
 import "raize_core/str/str";
 import "raize_core/config/config";
 
-// The config module owns the test table (see env.mettle): the interpreter
-// cannot call getenv and drops string arguments
-// across indirect calls, so tests populate a table through normal calls.
 fn t_errs(e: RzConfigErrors*) {
   rz_config_errors_reset(e);
 }
-
-// ---------------------------------------------------------------------------
-// Defaults
-// ---------------------------------------------------------------------------
 
 @test fn t_defaults() -> int32 {
   var c: RzConfig = rz_config_default();
@@ -34,15 +20,11 @@ fn t_errs(e: RzConfigErrors*) {
   if (!rz_str_eq(rz_config_allow_origin(&c), "*")) { return 11; }
   if (!rz_str_eq(rz_config_trusted_proxy(&c), "")) { return 12; }
   if (!rz_str_eq(rz_config_env(&c), "dev")) { return 13; }
-  if (rz_config_buf_cap(&c) != 16384) { return 14; }   // 8192 + 8192 slack
+  if (rz_config_buf_cap(&c) != 16384) { return 14; }
   if (rz_config_frozen(&c)) { return 15; }
   if (rz_config_validate_code(&c) != RZ_CFG_OK) { return 16; }
   return 0;
 }
-
-// ---------------------------------------------------------------------------
-// Environment overlay
-// ---------------------------------------------------------------------------
 
 @test fn t_env_overlay() -> int32 {
   rz_config_env_test_begin();
@@ -57,7 +39,6 @@ fn t_errs(e: RzConfigErrors*) {
   if (rz_config_port(&c) != 1234) { return 3; }
   if (rz_config_workers(&c) != 2) { return 4; }
   if (rz_config_max_body(&c) != 2048) { return 5; }
-  // untouched fields keep their defaults
   if (rz_config_keepalive(&c) != 100) { return 6; }
   return 0;
 }
@@ -90,7 +71,7 @@ fn t_errs(e: RzConfigErrors*) {
 }
 
 @test fn t_env_absent_keeps_defaults() -> int32 {
-  rz_config_env_test_begin();   // provider installed, table empty
+  rz_config_env_test_begin();
   var c: RzConfig = rz_config_default();
   var e: RzConfigErrors;
   t_errs(&e);
@@ -102,10 +83,6 @@ fn t_errs(e: RzConfigErrors*) {
   return 0;
 }
 
-// ---------------------------------------------------------------------------
-// Rejected values: exact text, variable named
-// ---------------------------------------------------------------------------
-
 @test fn t_reject_port_not_a_number() -> int32 {
   rz_config_env_test_begin();
   rz_config_env_test_set("RAIZE_PORT", "notaport");
@@ -113,7 +90,7 @@ fn t_errs(e: RzConfigErrors*) {
   var e: RzConfigErrors;
   t_errs(&e);
   if (rz_config_from_env(&c, &e) != -1) { return 1; }
-  if (rz_config_port(&c) != 8080) { return 2; }          // never a silent bad value
+  if (rz_config_port(&c) != 8080) { return 2; }  // never a silent bad value
   if (rz_config_error_count(&e) != 1) { return 3; }
   var text: string = rz_config_error_text(&e, 0);
   if (!rz_str_eq(text, "RAIZE_PORT: not a number or out of range: \"notaport\" (allowed 1..65535)")) { return 4; }
@@ -135,8 +112,6 @@ fn t_errs(e: RzConfigErrors*) {
 }
 
 @test fn t_alias_ignored() -> int32 {
-  // RAISE_PORT (s instead of z) is not one of the twelve names. The overlay
-  // never asks for it, so it is ignored like any unknown variable.
   rz_config_env_test_begin();
   rz_config_env_test_set("RAISE_PORT", "9999");
   var c: RzConfig = rz_config_default();
@@ -146,7 +121,6 @@ fn t_errs(e: RzConfigErrors*) {
   if (rz_config_port(&c) != 8080) { return 2; }
   if (rz_config_error_count(&e) != 0) { return 3; }
 
-  // The API path names the misspelling instead of accepting it.
   if (rz_config_set_e(&c, "RAISE_PORT", "8080", &e) != RZ_CFG_E_UNKNOWN_KEY) { return 4; }
   var n: int32 = rz_config_error_count(&e);
   if (n != 1) { return 5; }
@@ -163,10 +137,6 @@ fn t_errs(e: RzConfigErrors*) {
   if (rz_config_port(&c) != 8080) { return 5; }
   return 0;
 }
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
 
 @test fn t_validate_workers_zero() -> int32 {
   var c: RzConfig = rz_config_default();
@@ -222,7 +192,6 @@ fn t_errs(e: RzConfigErrors*) {
   if (!rz_str_contains(rz_config_error_text(&e, 0), "IPv4")) { return 2; }
   if (rz_config_set(&c, "trusted_proxy", "127.0.0.1") != RZ_CFG_OK) { return 3; }
   if (!rz_str_eq(rz_config_trusted_proxy(&c), "127.0.0.1")) { return 4; }
-  // removed keys (D2/D6): nothing honoured them, so they are unknown now
   if (rz_config_set(&c, "static_root", "www") != RZ_CFG_E_UNKNOWN_KEY) { return 5; }
   if (rz_config_set(&c, "template_root", "tpl") != RZ_CFG_E_UNKNOWN_KEY) { return 6; }
   if (rz_config_set(&c, "bind_addr", "0.0.0.0") != RZ_CFG_E_UNKNOWN_KEY) { return 7; }
@@ -230,15 +199,11 @@ fn t_errs(e: RzConfigErrors*) {
   return 0;
 }
 
-// ---------------------------------------------------------------------------
-// Freeze
-// ---------------------------------------------------------------------------
-
 @test fn t_freeze_refuses_load() -> int32 {
   var c: RzConfig = rz_config_default();
   if (rz_config_freeze(&c) != 0) { return 1; }
   if (!rz_config_frozen(&c)) { return 2; }
-  if (rz_config_freeze(&c) != 0) { return 3; }        // idempotent
+  if (rz_config_freeze(&c) != 0) { return 3; }
 
   rz_config_env_test_begin();
   rz_config_env_test_set("RAIZE_PORT", "1234");
@@ -248,20 +213,16 @@ fn t_errs(e: RzConfigErrors*) {
   if (rz_config_validate(&c, &e) != RZ_CFG_E_FROZEN) { return 5; }
   if (rz_config_set(&c, "port", "1234") != RZ_CFG_E_FROZEN) { return 6; }
   if (rz_config_load_defaults_env(&c, &e) != RZ_CFG_E_FROZEN) { return 7; }
-  if (rz_config_port(&c) != 8080) { return 8; }       // nothing changed
+  if (rz_config_port(&c) != 8080) { return 8; }
   return 0;
 }
-
-// ---------------------------------------------------------------------------
-// load_defaults_env and to_opts
-// ---------------------------------------------------------------------------
 
 @test fn t_load_defaults_env() -> int32 {
   rz_config_env_test_begin();
   rz_config_env_test_set("RAIZE_PORT", "1234");
   rz_config_env_test_set("RAIZE_WORKERS", "2");
   var c: RzConfig = rz_config_default();
-  c.port = 9;          // proves the defaults step overwrites stale values
+  c.port = 9;
   c.workers = 9;
   var e: RzConfigErrors;
   t_errs(&e);
@@ -269,7 +230,7 @@ fn t_errs(e: RzConfigErrors*) {
   if (rz_config_port(&c) != 1234) { return 2; }
   if (rz_config_workers(&c) != 2) { return 3; }
   if (rz_config_max_body(&c) != 1048576) { return 4; }
-  if (rz_config_frozen(&c)) { return 5; }             // freeze is explicit
+  if (rz_config_frozen(&c)) { return 5; }
   return 0;
 }
 
@@ -296,10 +257,6 @@ fn t_errs(e: RzConfigErrors*) {
   if (o.backlog != 64) { return 7; }
   return 0;
 }
-
-// ---------------------------------------------------------------------------
-// strerror
-// ---------------------------------------------------------------------------
 
 @test fn t_strerror_exact() -> int32 {
   if (!rz_str_eq(rz_config_strerror(RZ_CFG_E_PORT), "RAIZE_PORT: not a number or out of range (allowed 1..65535)")) { return 1; }

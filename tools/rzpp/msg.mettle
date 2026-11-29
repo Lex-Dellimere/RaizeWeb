@@ -1,28 +1,4 @@
-// tools/rzpp/msg — message enums: what views send and update() receives.
-//
-// For every `enum NameMsg { ... }` in the file (the name must end in Msg) the
-// preprocessor generates two functions:
-//
-//   fn NameMsg__put(h: RzHtml*, i: int32, m: NameMsg)
-//       writes ["Variant", payload] into slot i (used by on:event={...})
-//   fn NameMsg__decode(name: string, value: string, out: NameMsg*) -> bool
-//       builds the variant from an event's name and raw JSON payload
-//
-// and, when the file has an update function for it (the one whose second
-// parameter is the enum: `fn todos_update(s: Todos*, msg: TodosMsg)`):
-//
-//   fn NameMsg__handle(state: rawptr, name: string, value: string) -> int32
-//       decode, then call update() directly
-//   fn NameMsg__signal(chans, name, mount, view, leave) -> int32
-//       registers the Signal; mount/view/leave are type-checked against the
-//       state type update() takes
-//   fn NameMsg__publish(topic: string, m: NameMsg) -> bool
-//       any thread: delivers m to every instance listening on topic
-//
-// At least one variant needs a payload: a payload-less enum is a plain enum, and
-// `match` rejects plain enums (reports/017, DECISIONS A1).
-// Payload types: none, int32, int64, bool, string. A string payload is a view
-// valid during update(); copy it to keep it.
+// tools/rzpp/msg: message enums: what views send and update() receives.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -33,7 +9,6 @@ fn rzpp_payload_ok(t: string) -> bool {
   return rz_str_eq(t, "int32") || rz_str_eq(t, "int64") || rz_str_eq(t, "bool") || rz_str_eq(t, "string");
 }
 
-// NameMsg__json(b, m): appends ["Variant", payload]. __put and __publish use it.
 fn rzpp_emit_json(out: RzBuf*, name: string, vnames: RzStrList*, vtypes: RzStrList*) {
   rz_buf_add(out, "fn ");
   rz_buf_add(out, name);
@@ -67,7 +42,6 @@ fn rzpp_emit_json(out: RzBuf*, name: string, vnames: RzStrList*, vtypes: RzStrLi
   rz_buf_add(out, "  }\n}\n");
 }
 
-// NameMsg__put(h, i, m): the message as an attribute value (on:event={...}).
 fn rzpp_emit_put(out: RzBuf*, name: string) {
   rz_buf_add(out, "fn ");
   rz_buf_add(out, name);
@@ -128,7 +102,6 @@ fn rzpp_emit_decode(out: RzBuf*, name: string, vnames: RzStrList*, vtypes: RzStr
   rz_buf_add(out, "  return false;\n}\n");
 }
 
-// Finds `fn NAME(a: STATE*, b: ENUM)` in src. Writes NAME and STATE.
 fn rzpp_find_update(src: string, enum_name: string, out_fn: string*, out_state: string*) -> bool {
   var at: int64 = rz_str_find(src, "fn ");
   while (at >= 0) {
@@ -164,8 +137,6 @@ fn rzpp_find_update(src: string, enum_name: string, out_fn: string*, out_state: 
   return false;
 }
 
-// A value of the enum to initialize with (the compiler requires one before
-// &m is passed to decode): the first variant, with a zero payload.
 fn rzpp_default_variant(out: RzBuf*, v: string, t: string) {
   rz_buf_add(out, v);
   if (t.length == 0) { return; }
@@ -205,8 +176,6 @@ fn rzpp_emit_signal(out: RzBuf*, name: string, update: string, state: string, v0
   rz_buf_add(out, "__handle, (fn(rawptr) -> RzHtml*)view, (fn(rawptr) -> void)leave);\n}\n");
 }
 
-// Finds every message enum in g->src, registers its variants, and appends
-// the generated functions to `out`.
 export fn rzpp_messages(g: RzppGen*, out: RzBuf*) {
   var src: string = g->src;
   var at: int64 = rz_str_find(src, "enum ");
@@ -252,7 +221,7 @@ export fn rzpp_messages(g: RzppGen*, out: RzBuf*) {
       for v in 0..vtypes->len {
         if (vtypes->items[v].length > 0) { payloads = payloads + 1; }
       }
-      if (payloads == 0) {   // DECISIONS A1, reports/017
+      if (payloads == 0) {
         rzpp_fail(g, at, "enum {name} has no payload variant — give one variant a payload (a payload-less enum is a plain enum and `match` rejects it)");
       }
       rzpp_emit_json(out, name, vnames, vtypes);

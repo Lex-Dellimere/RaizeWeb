@@ -1,28 +1,4 @@
-// tests/fixtures/middleware/app — the middleware chain on a real socket.
-//
-// wire.mettle proves the chain in memory; this fixture is the curl surface, so
-// every arm can be seen over TCP with the server module's framing, keep-alive
-// and Content-Length in the loop:
-//
-//   GET  /ok           200 "ok"                 (needs a token: auth is global)
-//   GET  /secret       200 "secret" only with Authorization: Bearer good
-//   GET  /boom         500 generic body; the detail only reaches stderr
-//   GET  /inject       200 "refused" (the CRLF header the handler tried to set
-//                      was refused by the guard; the response is not split)
-//   GET  /arena        the request arena's used bytes (constant across
-//                      requests: the server frees it on every exit path)
-//   OPTIONS /secret    CORS preflight, 204 + Allow-Origin/-Methods/-Headers
-//   any with no/other token -> 401 + WWW-Authenticate
-//
-// CORS config here is deliberately the *strict* pair — one exact origin with
-// credentials enabled — so the run proves the wildcard rule over the wire:
-// Access-Control-Allow-Origin echoes the origin and is never "*".
-// (examples/site proves the default wildcard pair over the wire.)
-//
-// Build and run from the repo root:
-//   ./mettle-build/bin/mettle --build tests/fixtures/middleware/app.mettle -o build/rz_mw_app
-//   ./build/rz_mw_app            # 127.0.0.1:8093
-//   ./build/rz_mw_app --port N
+// tests/fixtures/middleware/app: the middleware chain on a real socket.
 
 import "std/io";
 import "std/mem";
@@ -76,7 +52,6 @@ fn app_terminal(ctx: RzContext*) -> int32 {
     if (b == 0) { return rz_ctx_text(ctx, 500, "oom\n"); }
     rz_buf_add_int(b, used);
     rz_buf_add(b, "\n");
-    // rz_ctx_text copies the body into the response before returning
     var st: int32 = rz_ctx_text(ctx, 200, rz_buf_str(b));
     rz_buf_free(b);
     return st;
@@ -84,7 +59,6 @@ fn app_terminal(ctx: RzContext*) -> int32 {
   return rz_ctx_text(ctx, 404, "not found\n");
 }
 
-// argv: /proc/self/cmdline -> "--port N" (no argv surface on Linux)
 fn read_port(dflt: int32) -> int32 {
   var fp: cstring = fopen("/proc/self/cmdline", "rb");
   if (fp == 0) { return dflt; }

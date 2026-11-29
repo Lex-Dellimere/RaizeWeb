@@ -1,19 +1,4 @@
-// tools/rzpp/signal — `@signal` structs, bound by convention to their snake name.
-//
-// `@signal struct Counter` requires `enum CounterMsg`, `fn counter_update(s: Counter*,
-// msg: CounterMsg)` and `fn counter_view(s: Counter*) -> RzHtml*`; `counter_mount` and
-// `counter_leave` are optional; mount is `fn counter_mount(s: Counter*)` or, to read the
-// user, `fn counter_mount(s: Counter*, c: RzConn*) -> int32` (A9). It appends typed
-// wrappers (no fn-type casts):
-//
-//   Counter__mount(state, c) -> int32, Counter__view/__leave(state: rawptr)
-//   counter_signal(app, path, head)                 mounts the Signal, topic "signal:counter";
-//                                                   first builds this file's resources (A5)
-//   counter_publish(topic, m) -> bool               any thread
-//
-// Both carry full contracts and are `export`ed when the struct is (A8).
-//
-// CounterMsg__handle and CounterMsg__publish come from msg.mettle, as before.
+// tools/rzpp/signal: `@signal` structs, bound by convention to their snake name.
 
 import "raize_core/str/str";
 import "src";
@@ -32,9 +17,6 @@ fn rzpp_signal_wrapper(g: RzppGen*, out: RzBuf*, T: string, fname: string, what:
   }
 }
 
-// The mount wrapper (DECISIONS A9). `fn <snake>_mount(s: T*, c: RzConn*) -> int32` gets
-// the request that opened the page and may refuse (non-RZ_OK); the 1-arg form
-// `fn <snake>_mount(s: T*)` and no mount at all both answer RZ_OK.
 fn rzpp_signal_mount(g: RzppGen*, out: RzBuf*, T: string, fname: string) {
   rz_buf_add(out, "fn {T}__mount(state: rawptr, c: RzConn*) -> int32 {{\n");
   var at: int64 = rz_str_find(g->src, "fn {fname}(");
@@ -55,7 +37,6 @@ fn rzpp_signal_mount(g: RzppGen*, out: RzBuf*, T: string, fname: string) {
   }
 }
 
-// Checks one @signal struct and appends its generated code to `out`.
 export fn rzpp_signal(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   var T: string = d->name;
   var s: string = d->snake;
@@ -106,7 +87,6 @@ export fn rzpp_signal(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   rz_buf_add(out, "{ex}fn {s}_publish(topic: string, m: {T}Msg) -> bool {{\n  return {T}Msg__publish(topic, m);\n}\n");
 }
 
-// The first variant of enum <T>Msg with a sample payload ("Set(1)"), for examples.
 fn rzpp_signal_sample(g: RzppGen*, T: string) -> string {
   var at: int64 = rz_str_find(g->src, "enum {T}Msg");
   var open: int64 = rz_str_find_byte_from(g->src, 123, at);
@@ -119,9 +99,6 @@ fn rzpp_signal_sample(g: RzppGen*, T: string) -> string {
   return "{rz_str_sub(v, 0, paren)}({rzpp_sample(t)})";
 }
 
-// `<prefix>__resources()`, called first by every `<s>_signal` of this file: builds each
-// resource definition of the file during declaration, so none is first built on the
-// hub thread (DECISIONS A5).
 export fn rzpp_signal_resources(g: RzppGen*, out: RzBuf*) {
   rzpp_glue(out, "Builds the resource definitions of this file on the main thread (DECISIONS A5).");
   rz_buf_add(out, "fn {g->prefix}__resources() {{\n");

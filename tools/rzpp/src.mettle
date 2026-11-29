@@ -1,22 +1,22 @@
-// tools/rzpp/src — the preprocessor's state and its small text helpers.
+// tools/rzpp/src: the preprocessor's state and its small text helpers.
 
 import "std/mem";
 import "raize_core/str/str";
 
 export struct RzppGen {
-  src: string;           // the whole source file
-  path: string;          // for diagnostics
-  prefix: string;        // statics names: RZS_<prefix>_<n>
-  consts: RzBuf*;     // generated const declarations
+  src: string;
+  path: string;
+  prefix: string;
+  consts: RzBuf*;
   nconst: int32;
   nvar: int32;
-  err: RzBuf*;        // first error, "path:line: message" (empty = none)
-  enums: RzStrList*;  // message enum names (ending in Msg)
-  variants: RzStrList*;   // "Variant" per entry...
-  owners: RzStrList*;     // ...and the enum that declares it
-  resources: RzStrList*;  // snake names of this file's @resource structs (owned)
-  signals: int32;         // @signal structs in this file
-  imported: bool;         // reached through an import in entry mode (not the entry)
+  err: RzBuf*;
+  enums: RzStrList*;
+  variants: RzStrList*;
+  owners: RzStrList*;
+  resources: RzStrList*;
+  signals: int32;
+  imported: bool;
 }
 
 export fn rzpp_line_of(src: string, at: int64) -> int64 {
@@ -47,7 +47,6 @@ export fn rzpp_ident_char(c: int32) -> bool {
   return rz_char_is_alpha(c) || rz_char_is_digit(c) || c == 95;
 }
 
-// A view without the surrounding whitespace.
 export fn rzpp_trim(s: string) -> string {
   var a: int64 = 0;
   var b: int64 = (int64)s.length;
@@ -56,8 +55,6 @@ export fn rzpp_trim(s: string) -> string {
   return rz_str_sub(s, a, b);
 }
 
-// Skips a string or char literal starting at i (s[i] is the quote). Returns
-// the offset after it.
 fn rzpp_skip_quoted(s: string, i: int64) -> int64 {
   var q: uint8 = s.chars[i];
   var k: int64 = i + 1;
@@ -137,8 +134,6 @@ export fn rzpp_fn_params(src: string, name: string) -> RzStrList* {
   return out;
 }
 
-// Appends `s` as a Mettle string literal: quotes, \ \n \t \r escapes, and
-// `{` doubled so the compiler does not interpolate markup.
 export fn rzpp_mettle_literal(out: RzBuf*, s: string) {
   rz_buf_add_byte(out, 34);
   var i: int64 = 0;
@@ -149,22 +144,19 @@ export fn rzpp_mettle_literal(out: RzBuf*, s: string) {
     else if (c == 10) { rz_buf_add(out, "\\n"); }
     else if (c == 9) { rz_buf_add(out, "\\t"); }
     else if (c == 13) { rz_buf_add(out, "\\r"); }
-    else if (c == 123) { rz_buf_add(out, "{{{{"); }   // "{{{{" is the two bytes {{
+    else if (c == 123) { rz_buf_add(out, "{{{{"); }
     else { rz_buf_add_byte(out, c); }
     i = i + 1;
   }
   rz_buf_add_byte(out, 34);
 }
 
-// The message enum that declares `variant`, or empty.
 export fn rzpp_enum_of(g: RzppGen*, variant: string) -> string {
   var i: int64 = rzpp_list_index(g->variants, variant);
   if (i < 0) { return rz_str_empty(); }
   return g->owners->items[i];
 }
 
-// True when src[at] sits after `//` on its line (a comment mentioning
-// html""" or an enum is not code).
 export fn rzpp_in_comment(src: string, at: int64) -> bool {
   var i: int64 = at;
   while (i > 0 && src.chars[i - 1] != 10) { i = i - 1; }

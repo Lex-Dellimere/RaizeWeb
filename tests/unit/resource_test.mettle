@@ -1,10 +1,4 @@
-// raize/resource tests — every validation, every action status through the memory
-// layer, the PATCH mask, the JSON error mapping (D4), and A7's no-views rule.
-//
-//   ./mettle-build/bin/mettle test tests/unit/resource_test.mettle
-//
-// The definition is built the way generated code builds it (a `comptime for` over the
-// struct's fields, then rz__attr_* / rz__action_*), without rzpp.
+// raize/resource tests: every validation, every action status through the memory
 
 import "std/mem";
 import "raize_core/str/str";
@@ -34,8 +28,6 @@ fn t_spoil(rec: rawptr) {
   r->title = "x";
 }
 
-// title: @required @min_length 3 @max_length 10; body: @max_length 5.
-// create accepts everything; update accepts title, body, n, flag (not big).
 fn t_def(def: RzResourceDef*, with_update: bool) {
   memset((rawptr)def, 0, (int64)sizeof(RzResourceDef));
   rz__resource_begin(def, "tnote", "TNote", (int64)sizeof(TNote));
@@ -62,10 +54,6 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   r->flag = flag;
 }
 
-// ---------------------------------------------------------------------------
-// Definition and validations
-// ---------------------------------------------------------------------------
-
 @test fn t_definition() -> int32 {
   var def: RzResourceDef;
   t_def(&def, true);
@@ -87,7 +75,7 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   rz__resource_begin(&bad, "tnote", "TNote", (int64)sizeof(TNote));
   t_fields(&bad);
   rz__resource_end(&bad);
-  if (bad.status != RZ_E_INVALID) { return 11; }   // no action
+  if (bad.status != RZ_E_INVALID) { return 11; }
   return 0;
 }
 
@@ -112,13 +100,11 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (!rz_str_eq(rz_error_text(&e, "body"), "is too long (at most 5)")) { return 6; }
   if (rz_errors_count(&e) != 2) { return 7; }
   if (!rz_str_eq(rz_error_text(&e, "n"), "")) { return 8; }
-  // Boundaries are inclusive; an empty optional value skips the length checks.
   rz_errors_clear(&e);
   t_rec(&r, "abc", "12345", 0, (int64)0, false);
   if (rz__validate(&def, (rawptr)&r, &e) != RZ_OK || rz_errors_count(&e) != 0) { return 9; }
   t_rec(&r, "abcdefghij", "", 0, (int64)0, false);
   if (rz__validate(&def, (rawptr)&r, &e) != RZ_OK) { return 10; }
-  // errs may be 0.
   t_rec(&r, "", "", 0, (int64)0, false);
   if (rz__validate(&def, (rawptr)&r, (RzErrors*)0) != RZ_E_INVALID) { return 11; }
   return 0;
@@ -136,7 +122,7 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   var names: RzStrList* = rz_str_split("b c d e f g h i j", 32);
   for k in 0..names->len { rz__errors_add(&e, names->items[k], "x"); }
   if (rz_errors_count(&e) != RZ_ERRORS_MAX) { return 5; }
-  if (!rz_str_eq(rz_error_text(&e, "i"), "")) { return 6; }   // the 9th is dropped
+  if (!rz_str_eq(rz_error_text(&e, "i"), "")) { return 6; }
   rz_strlist_free(names);
   rz_errors_clear(&e);
   var long: string = "0123456789012345678901234567890123456789012345678901234567890123456789";
@@ -147,10 +133,6 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (rz__errors_code(&e, RZ_E_NOT_FOUND) != RZ_E_NOT_FOUND || e.code != RZ_E_NOT_FOUND) { return 9; }
   return 0;
 }
-
-// ---------------------------------------------------------------------------
-// Actions through the memory layer
-// ---------------------------------------------------------------------------
 
 @test fn t_create_read_destroy() -> int32 {
   var def: RzResourceDef;
@@ -182,7 +164,6 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (rz__destroy(dl, &def, 1, &e) != RZ_OK) { return 13; }
   if (rz__destroy(dl, &def, 1, &e) != RZ_E_NOT_FOUND || e.code != RZ_E_NOT_FOUND) { return 14; }
   if (rz__count(dl, &def) != 1) { return 15; }
-  // Misuse: no layer, or a layer that stores another resource.
   var other: RzResourceDef;
   t_def(&other, false);
   if (rz__create((RzDataLayer*)0, &def, (rawptr)&r, 0, &e) != RZ_E_USAGE) { return 16; }
@@ -203,16 +184,13 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   var out: TNote;
   t_rec(&r, "orig", "b", 7, (int64)70, false);
   rz__create(dl, &def, (rawptr)&r, 0, 0);
-  // Only title (bit 1) and flag (bit 5) are taken; body, n keep their values.
   t_rec(&r, "  new  ", "zzz", 99, (int64)99, true);
   if (rz__update(dl, &def, 1, (rawptr)&r, (int64)34, &e, (rawptr)&out, a) != RZ_OK) { return 1; }
   if (!rz_str_eq(out.title, "new") || !rz_str_eq(out.body, "b") || out.n != 7 || !out.flag) { return 2; }
-  // big (bit 4) is not accepted by @update: masked away even when asked for.
   t_rec(&r, "", "", 0, (int64)12345, false);
   if (rz__update(dl, &def, 1, (rawptr)&r, (int64)16, &e, (rawptr)0, (RzArena*)0) != RZ_OK) { return 3; }
   rz__get(dl, &def, 1, (rawptr)&out, a);
   if (out.big != (int64)70 || !rz_str_eq(out.title, "new") || out.id != 1) { return 4; }
-  // An invalid update reports per field and stores nothing.
   t_rec(&r, "ab", "toolong", 1, (int64)0, false);
   if (rz__update(dl, &def, 1, (rawptr)&r, (int64)46, &e, (rawptr)0, (RzArena*)0) != RZ_E_INVALID) { return 5; }
   if (rz_errors_count(&e) != 2 || !rz_str_eq(rz_error_text(&e, "title"), "is too short (at least 3)")) { return 6; }
@@ -220,7 +198,6 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (!rz_str_eq(out.title, "new") || !rz_str_eq(out.body, "b") || out.n != 7) { return 7; }
   if (rz__update(dl, &def, 9, (rawptr)&r, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_NOT_FOUND) { return 8; }
   if (rz__update(dl, &def, 1, (rawptr)0, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_USAGE) { return 9; }
-  // Without @update the action is unsupported.
   var plain: RzResourceDef;
   t_def(&plain, false);
   var dl2: RzDataLayer* = rz_mem_layer_new(&plain, 1);
@@ -246,7 +223,6 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (rz__action(dl, &def, "bump", 1, &e, (rawptr)0, (RzArena*)0) != RZ_OK) { return 3; }
   rz__get(dl, &def, 1, (rawptr)&out, a);
   if (out.n != 43 || out.flag) { return 4; }
-  // A change that breaks a validation is refused and stores nothing.
   if (rz__action(dl, &def, "spoil", 1, &e, (rawptr)0, (RzArena*)0) != RZ_E_INVALID) { return 5; }
   if (!rz_str_eq(rz_error_text(&e, "title"), "is too short (at least 3)")) { return 6; }
   rz__get(dl, &def, 1, (rawptr)&out, a);
@@ -276,10 +252,6 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   return 0;
 }
 
-// ---------------------------------------------------------------------------
-// JSON API error mapping (D4)
-// ---------------------------------------------------------------------------
-
 fn t_map(rc: int32, e: RzErrors*, status: int32, body: string) -> bool {
   var b: RzBuf* = rz_buf_new();
   var st: int32 = rz__api_error_json(b, rc, e);
@@ -294,7 +266,6 @@ fn t_map(rc: int32, e: RzErrors*, status: int32, body: string) -> bool {
   if (!t_map(RZ_E_NOT_FOUND, (RzErrors*)0, 404, "{{\"error\":\"not found\"}")) { return 1; }
   if (!t_map(RZ_E_FULL, (RzErrors*)0, 409, "{{\"error\":\"full\"}")) { return 2; }
   if (!t_map(RZ_E_CONFLICT, (RzErrors*)0, 409, "{{\"error\":\"conflict\"}")) { return 3; }
-  // A7: RZ_E_INVALID from a layer with no messages (errs 0 or empty) is a plain 400.
   if (!t_map(RZ_E_INVALID, (RzErrors*)0, 400, "{{\"error\":\"invalid\"}")) { return 4; }
   if (!t_map(RZ_E_INVALID, &e, 400, "{{\"error\":\"invalid\"}")) { return 5; }
   rz__errors_add(&e, "title", "can't be blank");

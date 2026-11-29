@@ -1,10 +1,4 @@
-// raize — the whole app-facing API in one import:  import "raize";
-// reference: app
-// thread: see each area's reference page.
-//
-// This module exports nothing itself; importing it brings in every area below (Mettle
-// imports are transitive). It resolves from the working directory (builds run from the
-// repository root); elsewhere, build with `-I <raize_web>` and write the same line.
+// raize: the whole app-facing API in one import:  import "raize";
 
 import "std/io";
 import "std/mem";

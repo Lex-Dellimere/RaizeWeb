@@ -1,7 +1,4 @@
-// tests/fixtures/app/resource — every resource decorator on one struct, every field
-// kind (int32, int64, bool, string), the derived JSON API with each D4 status, and the
-// typed code interface driven natively by GET /selftest.
-// Run from the repository root:  ./build/resource [--port N]
+// tests/fixtures/app/resource: every resource decorator on one struct, every field
 
 import "raize";
 
@@ -13,7 +10,6 @@ import "raize";
 @action(finish, task_mark_done)
 struct Task { id: int64; title: string; note: string; priority: int32; estimate: int64; done: bool; }
 
-// The change fn of @action(finish, ...): plain field edits only (it runs in the lock).
 fn task_mark_done(t: Task*) {
   t->done = true;
   t->priority = 0;
@@ -24,7 +20,6 @@ fn rec_text(b: RzBuf*, t: Task*) {
   if (t->done) { rz_buf_add(b, " done]"); } else { rz_buf_add(b, " open]"); }
 }
 
-// The code interface, natively: each line is `call=status` plus what it read back.
 fn selftest(ctx: RzContext*) -> int32 {
   var dl: RzDataLayer* = rz_mem_layer_new(task_resource(), 2);
   var b: RzBuf* = rz_buf_new();

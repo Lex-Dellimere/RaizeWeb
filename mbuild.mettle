@@ -1,9 +1,5 @@
 import "mbuild/api";
 
-// raize: a Phoenix-style web framework for Mettle (SSR, Signals, Channels, Resources).
-// This is the umbrella package: `import "raize/raize"` brings in the whole framework.
-// Its one bin is rzpp, the html/decorator preprocessor, which apps build with
-// mb_dep_bin("raize", "rzpp") and run from their own hook_pre_build.
 fn project() {
   mb_package("raize", "0.1.0");
   mb_meta("description", "Phoenix-style web framework for Mettle: SSR, Signals, Channels, Resources");
@@ -11,8 +7,6 @@ fn project() {
   mb_bin("rzpp", "tools/rzpp/main.mettle");
 }
 
-// Every package of the framework is its own repository, tracked here as a git submodule
-// under libs/ (`git clone --recursive`). Path dependencies until the registry has them.
 fn deps() {
   mb_dep_path("raize_core", "libs/core");
   mb_dep_path("raize_realtime", "libs/realtime");
@@ -24,16 +18,12 @@ fn deps() {
   mb_dep_path("raize_auth", "libs/auth");
   mb_dep_path("raize_api", "libs/api");
   mb_dep_path("raize_telemetry", "libs/telemetry");
-  // crypto (Cryptex) lives next to raize_web (tools/clone-deps.sh); the session fixture's
-  // test store imports it through raize_session's ses_ core.
   mb_dep_path("cryptex", "../cryptex");
 }
 
-// deps: resolve every package under libs/ (writes each one's mettle.deps), then this one.
 fn cmd_deps(a: MbArgs*) -> int32 {
   var mbuild: string = mb_env("MBUILD_EXE");
   if (mbuild == "") { mbuild = "mbuild"; }
-  // The framework's packages, in dependency order.
   var pkgs: string[10] = ["core", "realtime", "template", "signal", "resource", "app",
                           "session", "auth", "api", "telemetry"];
   var failed: int32 = 0;
@@ -52,8 +42,6 @@ fn cmd_deps(a: MbArgs*) -> int32 {
   return 0;
 }
 
-// integration: every suite in debug (lint, unit, HTTP, WebSocket, channels, Signals,
-// rzpp, fixture apps), then the fixture apps in --release.
 fn cmd_integration(a: MbArgs*) -> int32 {
   if (cmd_deps(a) != 0) { return 1; }
   var dbg: MbCmd* = mb_cmd("make");

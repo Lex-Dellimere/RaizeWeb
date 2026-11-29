@@ -1,21 +1,9 @@
-// tests/fixtures/app/live — per-user Signals (P3-C2, DECISIONS A9, A10, F5): a guarded
-// Signal whose 2-arg mount reads the guard's user and the cookie, and a public Signal
-// with the 1-arg mount. Driven by test.sh and client.py; default port 8072.
-//
-//   GET /admin    guard: no known sid cookie -> 302 /login; else ctx->user is set.
-//                 Signal board: shows the user and their own counter (ann starts at
-//                 10, bob at 20); mount refuses eve (RZ_E_NOT_FOUND -> 404 / join
-//                 refused {"reason":"not found"}).
-//   GET /public   Signal hits, 1-arg mount (starts at 5), no guard.
-//   GET /login    plain text.
-// Sockets: /signal/websocket?path=<page> runs that page's guards and may join only
-// the Signal mounted there.
+// tests/fixtures/app/live: per-user Signals (P3-C2, DECISIONS A9, A10, F5): a guarded
 
 import "raize";
 
 struct LiveUser { name: string; start: int32; banned: bool; }
 
-// Set by live_app before the server runs, read-only afterwards.
 var g_ann: LiveUser;
 var g_bob: LiveUser;
 var g_eve: LiveUser;
@@ -27,7 +15,6 @@ fn live_user_for(sid: string) -> LiveUser* {
   return 0;
 }
 
-// Runs for GET /admin and for a Signal socket opened with path=/admin.
 fn live_guard(ctx: RzContext*) -> int32 {
   var u: LiveUser* = live_user_for(rz_ctx_cookie(ctx, "sid"));
   if (u == 0) { return rz_ctx_redirect(ctx, 302, "/login"); }

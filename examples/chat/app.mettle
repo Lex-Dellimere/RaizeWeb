@@ -1,20 +1,4 @@
-// examples/chat — Phoenix-style channels on raize.
-//
-//   GET /                   the chat page (embedded at build time)
-//   GET /socket/websocket   the channel socket (phoenix.js's default path)
-//
-// Channel "room:*":
-//   join        payload {"user": "..."}; "room:secret" is refused
-//   new_msg     {"body": "..."} -> broadcast new_msg {"user", "body"} to the room
-//   ping        reply {"pong": true}
-//   whoami      push "you" {"user": ...} to the caller only
-//   leave       frees the member's name
-// A ticker thread broadcasts "tick" {"n": N} to room:lobby every 200 ms with
-// rz_chan_post_broadcast, the any-thread API.
-//
-// Build and run from the repository root:
-//   ./mettle-build/bin/mettle --build examples/chat/app.mettle -o build/chat
-//   ./build/chat 8090
+// Phoenix-style channels on raize.
 
 import "std/io";
 import "std/mem";
@@ -29,16 +13,13 @@ import "raize_realtime/channel/channel";
 const PAGE: string = import_str "index.html";
 const NAME_MAX: int64 = 32;
 
-// Per-member state, owned by the channel member (freed in room_leave).
 struct ChatMember {
-  name: string;          // owned
+  name: string;
 }
 
 var g_router: RzRouter* = 0;
 var g_chans: RzChanRouter* = 0;
 var g_stop: int32 = 0;
-
-// ---- channel callbacks (hub thread) ---------------------------------------
 
 fn room_join(ctx: RzChanCtx*, payload: string) -> int32 {
   if (rz_str_eq(ctx->topic, "room:secret")) {
@@ -115,8 +96,6 @@ fn room_leave(ctx: RzChanCtx*) {
   free(ctx->state);
   ctx->state = 0;
 }
-
-// ---- HTTP -----------------------------------------------------------------
 
 fn h_index(ctx: RzContext*) -> int32 {
   return rz_ctx_html(ctx, 200, PAGE);

@@ -1,22 +1,18 @@
-// tests/fixtures/app/web — guards, cookies, forms, peer address, static files,
-// middleware order and a timer, through rz_run (P3-A; A10, A11, A12).
-// Driven by test.sh; default port 8079.
+// tests/fixtures/app/web: guards, cookies, forms, peer address, static files,
 
 import "raize";
 
 struct WebUser { name: string; }
 
-var g_ann: WebUser;          // the one signed-in user; set by web_app, read-only afterwards
-var g_ticks: int32 = 0;      // rz_every calls (atomic)
+var g_ann: WebUser;
+var g_ticks: int32 = 0;
 
-// Lets /app/* through only with the session cookie; otherwise redirects to /login.
 fn web_signed_in(ctx: RzContext*) -> int32 {
   if (!rz_str_eq(rz_ctx_cookie(ctx, "sid"), "s3cret")) { return rz_ctx_redirect(ctx, 303, "/login"); }
   rz_ctx_set_user(ctx, (rawptr)&g_ann);
   return RZ_OK;
 }
 
-// Global middleware: tags every response, so the tests see it ran before the guard.
 fn web_tag(ctx: RzContext*, next: fn(RzContext*) -> int32) -> int32 {
   rz_ctx_set_header(ctx, "X-Mw", "1");
   return next(ctx);
@@ -28,13 +24,10 @@ fn web_home(ctx: RzContext*) -> int32 {
   return rz_ctx_text(ctx, 200, "hello {u->name}\n");
 }
 
-// A socket route under the guarded prefix: an upgrade request reaches it only
-// after the guard let it through.
 fn web_socket(ctx: RzContext*) -> int32 {
   return rz_ctx_text(ctx, 200, "upgrade handler ran\n");
 }
 
-// What a socket opened from this request would keep (RzConn, A9).
 fn web_conn(ctx: RzContext*) -> int32 {
   var c: RzConn* = rz__conn_from_ctx(ctx);
   var u: WebUser* = (WebUser*)rz_conn_user(c);

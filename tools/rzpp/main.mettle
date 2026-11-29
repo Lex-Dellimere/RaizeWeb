@@ -1,23 +1,4 @@
-// tools/rzpp — the html"""...""" preprocessor (until the compiler has tagged
-// literals; see docs/design/views.md §5).
-//
-//   rzpp <entry.mettle> [out.mettle]
-//
-// Entry mode (entry.mettle): the entry and every local import holding decorators or
-// html""" literals each become <name>.gen.mettle (the entry's goes to `out` when given),
-// with `import "x";` rewritten to `import "x.gen";` on the same line. Each file is
-// turned from Mettle with view literals into plain Mettle:
-//
-//   * each `return html"""...""";` becomes the statements that build the
-//     view's RzHtml tree, joined onto the literal's first line and followed
-//     by as many newlines as the literal spanned, so every line after it
-//     keeps its number and compiler errors point at the real source line
-//   * every enum whose name ends in Msg gets NameMsg__put / NameMsg__decode
-//   * rz decorators (@resource and its attribute/action decorators, @signal) are
-//     blanked out in place and their structs get generated code (deco.mettle)
-//   * the statics arrays and generated functions are appended at the end
-//
-// Exit status 0 on success, 1 with "path:line: message" on stderr.
+// tools/rzpp: the html"""...""" preprocessor (until the compiler has tagged
 
 import "std/io";
 import "std/mem";
@@ -29,7 +10,6 @@ import "deco";
 import "signal";
 import "entry";
 
-// "examples/todos/app.mettle" -> "todos_app"
 fn rzpp_prefix(path: string) -> string {
   var b: RzBuf* = rz_buf_new();
   var slash: int64 = rz_str_rfind_byte(path, 47);
@@ -49,8 +29,6 @@ fn rzpp_prefix(path: string) -> string {
   return rz_buf_take(b);
 }
 
-// Compiles one literal src[a..b) (the text between the triple quotes) into
-// `out` as a single line of statements ending in `return __rzN;`.
 export fn rzpp_literal(g: RzppGen*, a: int64, b: int64, out: RzBuf*) {
   var s: int64 = a;
   var e: int64 = b;
@@ -65,10 +43,9 @@ export fn rzpp_literal(g: RzppGen*, a: int64, b: int64, out: RzBuf*) {
   rzpp_node_free(root);
 }
 
-// Runs the whole file. Returns the generated source, or empty with g->err set.
 export fn rzpp_file(g: RzppGen*) -> string {
   var tail: RzBuf* = rz_buf_new();
-  rzpp_decorators(g, tail);     // strips rz decorators from g->src (same lines)
+  rzpp_decorators(g, tail);
   if (g->signals > 0) { rzpp_signal_resources(g, tail); }
   var src: string = g->src;
   var out: RzBuf* = rz_buf_new_cap((int64)src.length * 2);
@@ -130,8 +107,6 @@ export fn rzpp_gen_new(src: string, path: string) -> RzppGen* {
   return g;
 }
 
-// Generates every file of the project rooted at `entry`; the entry's output goes to
-// `out` (empty: beside it). Returns the exit status.
 fn rzpp_run(entry: string, out: string) -> int32 {
   var p: RzppProject* = rzpp_project_load(entry);
   if (p->err.length > 0) { println("{p->err}"); return 1; }

@@ -1,5 +1,4 @@
-// Prints the handshake accept key for the RFC 6455 example, compiled (not
-// interpreted), so codegen and the interpreter can be compared.
+// Prints the handshake accept key for the RFC 6455 example, so compiled and interpreted runs can be compared.
 import "std/io";
 import "raize_core/str/str";
 import "raize_realtime/ws/sha1";

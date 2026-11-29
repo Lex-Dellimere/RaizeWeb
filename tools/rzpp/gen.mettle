@@ -1,24 +1,4 @@
-// tools/rzpp/gen — compiles one html"""...""" literal into Mettle statements.
-//
-// The markup rules are docs/design/views.md §2. Output for
-//
-//   return html"""<h1>{title}</h1>{for t in xs { <li>{t}</li> }}""";
-//
-// is, on one line (so line numbers below the literal do not move):
-//
-//   var __rz0: RzHtml* = rz_html_node(&RZS_app_0[0], 3, 123);
-//   rz_html_put(__rz0, 0, title);
-//   var __rz2: RzHtmlList* = rz_html_list(__rz0, 1, &RZS_app_1[0], 2, 456);
-//   for t in xs { var __rz1: RzHtml* = rz_html_item(__rz2); rz_html_put(__rz1, 0, t); }
-//   return __rz0;
-//
-// plus `const RZS_app_N: string[K] = [...]` declarations collected in
-// g->consts. Every node (the root, each for body, each if branch, component
-// children) gets its own statics and fingerprint, which is what the client
-// diffs by.
-//
-// Written to move into a compiler @literal metafunction unchanged
-// (docs/design/mettle-tagged-literals-request.md): text in, text out.
+// tools/rzpp/gen: compiles one html"""...""" literal into Mettle statements.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -26,9 +6,9 @@ import "src";
 
 export struct RzppNode {
   id: int32;
-  statics: RzStrList*;   // finished static parts (owned strings)
-  cur: RzBuf*;           // the static part being built
-  code: RzBuf*;          // statements that fill this node's slots
+  statics: RzStrList*;
+  cur: RzBuf*;
+  code: RzBuf*;
 }
 
 export fn rzpp_node_new(g: RzppGen*) -> RzppNode* {
@@ -53,7 +33,6 @@ export fn rzpp_node_free(n: RzppNode*) {
   free((rawptr)n);
 }
 
-// Ends the current static part; returns the index of the slot after it.
 fn rzpp_slot(n: RzppNode*) -> int32 {
   rz_strlist_push(n->statics, rz_str_dup(rz_buf_str(n->cur)));
   n->cur->len = 0;
@@ -65,7 +44,6 @@ export fn rzpp_var(b: RzBuf*, id: int32) {
   rz_buf_add_int(b, (int64)id);
 }
 
-// Closes the node: writes its const declaration and appends "&NAME[0], K, FP".
 fn rzpp_node_finish(g: RzppGen*, n: RzppNode*, out: RzBuf*) {
   rz_strlist_push(n->statics, rz_str_dup(rz_buf_str(n->cur)));
   n->cur->len = 0;
@@ -105,7 +83,6 @@ fn rzpp_node_finish(g: RzppGen*, n: RzppNode*, out: RzBuf*) {
   rz_buf_free(name);
 }
 
-// "var __rzID: RzHtml* = rz_html_node(STATICS); <slot code>"
 export fn rzpp_emit_node(g: RzppGen*, n: RzppNode*, out: RzBuf*) {
   var args: RzBuf* = rz_buf_new();
   rzpp_node_finish(g, n, args);
@@ -129,11 +106,6 @@ fn rzpp_put(n: RzppNode*, slot: int32, fn_name: string, expr: string) {
   rz_buf_add(n->code, "); ");
 }
 
-// True for a pure access path: `a.b`, `p->f`, `xs[i].name` (bracket contents
-// are free). Generic inference on such an argument fails in the current
-// compiler ("Nothing in this call says what 'T' is"), so paths are rendered
-// through string interpolation instead, which formats any scalar. Calls,
-// plain variables, literals and arithmetic infer fine and keep rz_html_put.
 fn rzpp_is_path(e: string) -> bool {
   var n: int64 = (int64)e.length;
   if (n == 0 || !rz_char_is_alpha((int32)e.chars[0]) && e.chars[0] != 95) { return false; }
@@ -167,7 +139,6 @@ fn rzpp_is_path(e: string) -> bool {
   return access;
 }
 
-// Puts a value hole into a slot, choosing the form the compiler accepts.
 fn rzpp_put_value(n: RzppNode*, slot: int32, expr: string) {
   if (!rzpp_is_path(expr)) {
     rzpp_put(n, slot, "rz_html_put", expr);
@@ -193,7 +164,6 @@ fn rzpp_trim_end(s: string, a: int64, b: int64) -> int64 {
   return k;
 }
 
-// {for HEADER { BODY }}: src[a..b) is the hole's inside, already trimmed.
 fn rzpp_hole_for(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
   var src: string = g->src;
   var open: int64 = rzpp_top_brace(rz_str_sub(src, 0, b), a + 4);
@@ -230,7 +200,6 @@ fn rzpp_hole_for(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
   rzpp_node_free(body);
 }
 
-// {if COND { A } else if COND2 { B } else { C }}: src[a..b) trimmed.
 fn rzpp_hole_if(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
   var src: string = g->src;
   var scope: string = rz_str_sub(src, 0, b);
@@ -282,7 +251,6 @@ fn rzpp_hole_if(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
   }
 }
 
-// A {...} hole at src[open] (the `{`). Returns the offset after its `}`.
 fn rzpp_hole(g: RzppGen*, n: RzppNode*, open: int64, end: int64) -> int64 {
   var src: string = g->src;
   var close: int64 = rzpp_match_brace(src, open);
@@ -306,7 +274,6 @@ fn rzpp_hole(g: RzppGen*, n: RzppNode*, open: int64, end: int64) -> int64 {
   return close + 1;
 }
 
-// on:EVENT={Msg} or on:EVENT={Msg(args)} inside a tag.
 fn rzpp_event(g: RzppGen*, n: RzppNode*, event: string, at: int64, expr: string) {
   var head: int64 = 0;
   while (head < (int64)expr.length && rzpp_ident_char((int32)expr.chars[head])) { head = head + 1; }
@@ -320,8 +287,6 @@ fn rzpp_event(g: RzppGen*, n: RzppNode*, event: string, at: int64, expr: string)
   rz_buf_add(n->cur, event);
   rz_buf_add(n->cur, "=\"");
   if (head == (int64)expr.length) {
-    // A bare variant: the message is known now. A payload, if the variant
-    // has one, comes from the element (an input's value) in the browser.
     rz_buf_add(n->cur, "[&quot;");
     rz_buf_add(n->cur, variant);
     rz_buf_add(n->cur, "&quot;]\"");
@@ -338,12 +303,9 @@ fn rzpp_event(g: RzppGen*, n: RzppNode*, event: string, at: int64, expr: string)
 
 fn rzpp_attr_char(c: int32) -> bool {
   if (rzpp_ident_char(c)) { return true; }
-  return c == 45 || c == 58 || c == 46 || c == 64;   // - : . @
+  return c == 45 || c == 58 || c == 46 || c == 64;
 }
 
-// An HTML tag at src[at] == '<'. Copies it into the current static, turning
-// name={expr} and on:event={msg} attributes into slots. Returns the offset
-// after the tag (after the raw contents of <script>/<style>).
 fn rzpp_tag(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   var src: string = g->src;
   var i: int64 = at + 1;
@@ -402,7 +364,6 @@ fn rzpp_tag(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   return i;
 }
 
-// <.name attr="text" attr={expr}>children</.name>  or  <.name ... />
 fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   var src: string = g->src;
   var i: int64 = at + 2;
@@ -489,7 +450,6 @@ fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   return i;
 }
 
-// Parses markup src[a..b) into node n.
 export fn rzpp_parse(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
   var src: string = g->src;
   var i: int64 = a;

@@ -1,18 +1,4 @@
-// tools/rzpp/resource — `@resource` structs: checks, then the generated code interface.
-//
-// For `@resource @required(text) @max_length(text, 40) @create(text) @read @destroy
-// @action(pin, note_set_pinned) struct Note { id: int64; text: string; pinned: bool; }`
-// it appends (DECISIONS.md D1, D4):
-//
-//   struct NoteList                    the layout of RzRecords, typed
-//   Note__def, Note__layer             the static definition, the JSON API's layer
-//   Note__init_fields                  one `comptime for` over typeof(Note).fields
-//   Note__change_pin                   typed wrapper around the change fn
-//   note_resource()                    builds the definition once
-//   note_create/read/get/count/destroy/pin   the code interface
-//   Note__api_*, note_json_api         the derived JSON API
-//
-// Every diagnostic is "path:line: what — fix", on the decorator's or field's line.
+// tools/rzpp/resource: `@resource` structs: checks, then the generated code interface.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -132,7 +118,6 @@ fn rzpp_length_deco(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, body: RzBuf*, def:
   return true;
 }
 
-// The custom action @action(name, change_fn): checks, then the rz__action_custom line.
 fn rzpp_custom_deco(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, body: RzBuf*, def: string) -> bool {
   if (!rzpp_nargs(g, dc, 2, "@action(name, change_fn)")) { return false; }
   var an: string = dc->args->items[0];
@@ -198,11 +183,10 @@ const RZPP_DL: string = "the data layer (rz_mem_layer(app, ..., n) or another la
 const RZPP_ERRS: string = "receives the status and per-field messages; may be 0; reset on entry";
 const RZPP_LAYER_E: string = "RZ_E_DATA_LAYER or RZ_E_CONFLICT from layers other than memory";
 
-// The typed parameters, record assignments and example arguments of an accept list.
 struct RzppAccept {
-  params: RzBuf*;    // ", title: string, done: bool"
-  sets: RzBuf*;      // "  rec.title = title;\n"
-  sample: RzBuf*;    // ", \"text\", true"
+  params: RzBuf*;
+  sets: RzBuf*;
+  sample: RzBuf*;
 }
 
 fn rzpp_accept_parts(d: RzppDecl*, dc: RzppDeco*, ins: RzBuf*, p: RzppAccept*) {
@@ -396,7 +380,6 @@ fn rzpp_emit_head(d: RzppDecl*, body: RzBuf*, out: RzBuf*, ex: string) {
   rz_buf_add(out, "{ex}fn {s}_resource() -> RzResourceDef* {{\n  if (rz__resource_ready(&{T}__def)) {{ return &{T}__def; }\n  rz__resource_begin(&{T}__def, \"{s}\", \"{T}\", (int64)sizeof({T}));\n  {T}__init_fields(&{T}__def);\n{rz_buf_str(body)}  rz__resource_end(&{T}__def);\n  return &{T}__def;\n}\n");
 }
 
-// Checks one @resource struct and appends its generated code to `out`.
 export fn rzpp_resource(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   if (!rzpp_resource_fields(g, d)) { return; }
   var body: RzBuf* = rz_buf_new();

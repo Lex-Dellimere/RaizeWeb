@@ -1,15 +1,4 @@
-// tools/rzpp/entry — entry mode (DECISIONS.md D1 "Multi-file apps", reports/007).
-//
-//   rzpp <entry.mettle> [out]
-//
-// Loads the entry and, transitively, every LOCAL import: `import "x";` whose
-// `<dir of the importer>/x.mettle` exists (std/... and package paths such as
-// raize_core/str/str never do). A file needs generating when it is the entry, holds rz
-// decorators or html""" literals, or imports a file that needs generating. Each one is
-// written to `<name>.gen.mettle` beside it, and in generated output `import "x";`
-// becomes `import "x.gen";` on the same line when x was generated. Other files are left
-// alone and imported as they are. Every file is loaded once, so import cycles end
-// (the compiler reports them with the chain).
+// tools/rzpp/entry: entry mode (DECISIONS.md D1 "Multi-file apps", reports/007).
 
 import "std/io";
 import "std/mem";
@@ -20,10 +9,10 @@ import "deco";
 const RZPP_MAX_FILES: int32 = 128;
 
 export struct RzppProject {
-  paths: RzStrList*;            // normalized source paths; [0] is the entry
-  srcs: RzStrList*;             // their contents (owned)
-  need: bool[128];              // generate a .gen.mettle for paths[i]
-  err: string;                  // empty, or "path: message"
+  paths: RzStrList*;
+  srcs: RzStrList*;
+  need: bool[128];
+  err: string;
 }
 
 export fn rzpp_read(path: string) -> string {
@@ -48,7 +37,6 @@ export fn rzpp_write(path: string, s: string) -> bool {
   return n == (int64)s.length;
 }
 
-// "a/b/../c/./d" -> "a/c/d" (owned). Leading ".." segments are kept.
 fn rzpp_norm(path: string) -> string {
   var parts: RzStrList* = rz_str_split(path, 47);
   var keep: RzStrList* = rz_strlist_new();
@@ -84,8 +72,6 @@ fn rzpp_local_import(from: string, name: string) -> string {
   return p;
 }
 
-// The next `import "..."` at the start of a line, from *at on: writes the offsets of
-// the name between the quotes and moves *at past that line. False when there is none.
 fn rzpp_next_import(src: string, at: int64*, a: int64*, b: int64*) -> bool {
   var i: int64 = *at;
   var len: int64 = (int64)src.length;
@@ -109,7 +95,6 @@ fn rzpp_next_import(src: string, at: int64*, a: int64*, b: int64*) -> bool {
   return false;
 }
 
-// True when src has an html""" literal or an rz decorator line outside `//` comments.
 export fn rzpp_wants(src: string) -> bool {
   var at: int64 = rz_str_find(src, "html\"\"\"");
   while (at >= 0) {
@@ -143,7 +128,6 @@ fn rzpp_target(p: RzppProject*, from: int64, name: string) -> int64 {
   return j;
 }
 
-// Loads the entry and every local import, then decides which files need generating.
 export fn rzpp_project_load(entry: string) -> RzppProject* {
   var p: RzppProject* = (RzppProject*)calloc(1, sizeof(RzppProject));
   p->paths = rz_strlist_new();
@@ -193,8 +177,6 @@ export fn rzpp_project_load(entry: string) -> RzppProject* {
   return p;
 }
 
-// `gen` (generated from paths[from]) with `import "x";` turned into `import "x.gen";`
-// for every generated x. Same lines.
 export fn rzpp_rewrite_imports(p: RzppProject*, from: int64, gen: string) -> string {
   var out: RzBuf* = rz_buf_new_cap((int64)gen.length + 256);
   var copied: int64 = 0;
@@ -212,7 +194,6 @@ export fn rzpp_rewrite_imports(p: RzppProject*, from: int64, gen: string) -> str
   return rz_buf_take(out);
 }
 
-// "dir/name.mettle" -> "dir/name.gen.mettle" (owned).
 export fn rzpp_gen_path(path: string) -> string {
   if (rz_str_ends(path, ".mettle")) { return "{rz_str_sub(path, 0, (int64)path.length - 7)}.gen.mettle"; }
   return "{path}.gen.mettle";

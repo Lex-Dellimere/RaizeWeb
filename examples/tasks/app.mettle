@@ -1,29 +1,4 @@
-// examples/tasks — a small, complete raize application.
-//
-// It demonstrates every seam the framework ships:
-//
-//   GET    /                    HTML from a startup-compiled template
-//   GET    /healthz             JSON health + store counters
-//   GET    /api/tasks           JSON list
-//   POST   /api/tasks           JSON create        {"title":"..."}
-//   GET    /api/tasks/:id       JSON one task
-//   POST   /api/tasks/:id/toggle  JSON flip `done`
-//   DELETE /api/tasks/:id       204
-//   GET    /static/*path        static assets (mime, ETag, 304)
-//
-// Pipeline: recover -> logging -> cors -> router.
-//
-// The store is in-process and bounded (64 tasks). Mutations take a spin lock
-// because the server serves requests on worker threads. Task titles are copied
-// out of the request arena: everything in RzRequest dies at the end of the
-// request, while a stored title must not.
-//
-// Build from the repository root (imports and asset paths are cwd-relative):
-//   ./mettle-build/bin/mettle --build examples/tasks/app.mettle -o build/tasks
-// Run:
-//   ./build/tasks
-//   ./build/tasks --port 8099
-//   RAIZE_PORT=8099 ./build/tasks
+// A small, complete raize application.
 
 import "std/io";
 import "std/mem";
@@ -51,29 +26,23 @@ const TASK_TITLE_MAX: int64 = 120;
 
 struct RzTask {
   id: int32;
-  title: string;        // owned (rz_str_dup); freed on delete/exit
+  title: string;
   done: bool;
 }
 
 struct RzTaskStore {
-  items: RzTask[64];    // literal matches TASK_MAX
+  items: RzTask[64];
   count: int32;
   next_id: int32;
-  lock: int32;          // spin_lock / spin_unlock
+  lock: int32;
 }
 
-// Published before any worker exists, read-only afterwards. The store's
-// contents are mutable through the pointer; the pointer itself is not.
 var g_router: RzRouter* = 0;
 var g_template: RzTemplate* = 0;
 var g_static: RzStatic* = 0;
 var g_chain: RzChain* = 0;
 var g_store: RzTaskStore* = 0;
 var g_max_body: int64 = 0;
-
-// ---------------------------------------------------------------------------
-// Store helpers (caller holds the lock)
-// ---------------------------------------------------------------------------
 
 fn task_index(store: RzTaskStore*, id: int32) -> int32 {
   if (store == 0 || id <= 0) { return -1; }
@@ -85,8 +54,6 @@ fn task_index(store: RzTaskStore*, id: int32) -> int32 {
   return -1;
 }
 
-// Like rz_str_dup, but reports allocation failure with a null view instead
-// of the empty literal: rz_str_free must never see a literal pointer.
 fn task_dup(s: string) -> string {
   var n: int64 = (int64)s.length;
   var p: uint8* = (uint8*)malloc(n + 1);
@@ -127,10 +94,6 @@ fn task_id_from_path(ctx: RzContext*) -> int32 {
   if (v <= 0 || v > 2147483647) { return -1; }
   return (int32)v;
 }
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
 
 fn h_index(ctx: RzContext*) -> int32 {
   var count: int32 = 0;
@@ -204,8 +167,6 @@ fn h_create(ctx: RzContext*) -> int32 {
     return rz_ctx_json(ctx, 400, "{{\"error\":\"title too long\"}");
   }
 
-  // The request arena is reset after this handler returns, so the stored
-  // title must be an owning copy.
   var owned: string = task_dup(title);
   if (owned.chars == 0) { return rz_ctx_text(ctx, 500, "out of memory\n"); }
 
@@ -292,7 +253,6 @@ fn h_delete(ctx: RzContext*) -> int32 {
     found = true;
   }
   spin_unlock(&g_store->lock);
-  // Free outside the lock: free() is not part of the critical section.
   if (found) { rz_str_free(title); }
   if (!found) { return rz_ctx_json(ctx, 404, "{{\"error\":\"not found\"}"); }
   return rz_ctx_empty(ctx, 204);
@@ -302,7 +262,6 @@ fn h_static(ctx: RzContext*) -> int32 {
   return rz_static_handle(g_static, ctx);
 }
 
-// Chain terminal: enforce the deployment body cap, then dispatch.
 fn handle_route(ctx: RzContext*) -> int32 {
   if (g_max_body > 0 && ctx->req != 0) {
     if (ctx->req->body_len > g_max_body) {
@@ -312,11 +271,6 @@ fn handle_route(ctx: RzContext*) -> int32 {
   return rz_router_handle(g_router, ctx);
 }
 
-// ---------------------------------------------------------------------------
-// Startup helpers
-// ---------------------------------------------------------------------------
-
-// Mettle has no argv surface on Linux; read the command line from /proc.
 fn read_port(dflt: int32) -> int32 {
   var fp: cstring = fopen("/proc/self/cmdline", "rb");
   if (fp == 0) { return dflt; }
@@ -364,10 +318,7 @@ fn store_free(s: RzTaskStore*) {
   free((rawptr)s);
 }
 
-// ---------------------------------------------------------------------------
-
 fn main() -> int32 {
-  // Config: defaults -> RAIZE_* env -> validate, --port wins, then freeze.
   var cfg: RzConfig = rz_config_default();
   var errs: RzConfigErrors;
   rz_config_errors_reset(&errs);
@@ -392,7 +343,6 @@ fn main() -> int32 {
   g_store = store_new();
   if (g_store == 0) { println("tasks: store allocation failed"); return 2; }
 
-  // Template compiled once, before the listener exists.
   g_template = rz_template_new();
   if (g_template == 0) { println("tasks: template_new failed"); return 3; }
   var decls: RzVarMap;
@@ -400,8 +350,6 @@ fn main() -> int32 {
   rz_vars_set(&decls, "title", "-");
   rz_vars_set(&decls, "tagline", "-");
   rz_vars_set(&decls, "count", "0");
-  // Asset paths are cwd-relative. Accept the canonical "run from the repo
-  // root" layout, and the common "cd build && ./tasks" layout as a fallback.
   var template_path: string = TASK_TEMPLATE;
   var trc: int32 = rz_template_load(g_template, template_path, &decls);
   if (trc != RZ_TPL_OK) {
@@ -424,8 +372,6 @@ fn main() -> int32 {
     return 5;
   }
 
-  // Middleware config objects. Order on the chain:
-  // recover -> logging -> cors -> router.
   var rec: RzRecover* = rz_recover_new();
   if (rec == 0) { return 6; }
   var lg: RzLog* = rz_log_new();

@@ -1,15 +1,4 @@
-// tests/fixtures/server — the server layer's own harness.
-//
-// No router, no middleware: a hand-written `fn(RzContext*) -> int32` on top of
-// framework/server + framework/context only. This is the "hand-written 200 and
-// 404" half of the server hand-off, and the target for caps.py (keep-alive
-// budget, 408, big bodies, 100-continue, byte-at-a-time reads, pipelining,
-// HEAD, header count).
-//
-// Build and run from the repo root:
-//   ./mettle-build/bin/mettle --build tests/fixtures/server/app.mettle -o build/server_fixture
-//   ./build/server_fixture            # 127.0.0.1:8099
-//   python3 tests/fixtures/server/caps.py 8099
+// tests/fixtures/server: the server layer's own harness.
 
 import "std/io";
 import "std/mem";
@@ -25,7 +14,6 @@ fn h_incremental(ctx: RzContext*) -> int32 {
   return rz_ctx_text(ctx, 200, "incremental ok\n");
 }
 
-// POST /echo — proves the body arrived intact, whatever its size.
 fn h_echo(ctx: RzContext*) -> int32 {
   if (ctx->req->body_len > 0) {
     rz_resp_set_content_type(ctx->resp, "application/octet-stream");
@@ -37,7 +25,6 @@ fn h_echo(ctx: RzContext*) -> int32 {
   return rz_ctx_text(ctx, 200, "");
 }
 
-// GET /json — the read-only JSON accessors, in both directions.
 fn h_json(ctx: RzContext*) -> int32 {
   var b: RzBuf* = rz_buf_new_cap(128);
   if (b == 0) { return rz_ctx_text(ctx, 500, "oom\n"); }
