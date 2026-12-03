@@ -15,7 +15,7 @@ fn rzpp_field_list(d: RzppDecl*) -> string {
   return rz_buf_take(b);
 }
 
-// Index of field `name`, or -1 after failing with the list of fields.
+// index of field `name`, or -1 after failing with the list of fields.
 fn rzpp_field(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, name: string) -> int64 {
   var i: int64 = rzpp_list_index(d->fnames, name);
   if (i < 0) { rzpp_fail(g, dc->at, "@{dc->name}: `{name}` is not a field of {d->name} — use one of: {rzpp_field_list(d)}"); }
@@ -32,7 +32,10 @@ fn rzpp_string_field(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, name: string) -> 
 }
 
 fn rzpp_nargs(g: RzppGen*, dc: RzppDeco*, n: int64, shape: string) -> bool {
-  if (dc->args->len != n) { rzpp_fail(g, dc->at, "@{dc->name} takes {n} argument(s) — write {shape}"); return false; }
+  if (dc->args->len != n) {
+    rzpp_fail(g, dc->at, "@{dc->name} takes {n} argument(s) — write {shape}");
+    return false;
+  }
   return true;
 }
 
@@ -53,7 +56,7 @@ fn rzpp_is_snake(s: string) -> bool {
   return true;
 }
 
-// Fails when `fn name(` is already declared in the source (a generated name).
+// fails when `fn name(` is already declared in the source (a generated name).
 fn rzpp_free_name(g: RzppGen*, at: int64, name: string, why: string) -> bool {
   var decl: int64 = rz_str_find(g->src, "fn {name}(");
   if (decl < 0) { return true; }
@@ -81,7 +84,8 @@ fn rzpp_resource_fields(g: RzppGen*, d: RzppDecl*) -> bool {
   }
   for i in 0..d->fnames->len {
     var t: string = d->ftypes->items[i];
-    if (!(rz_str_eq(t, "int32") || rz_str_eq(t, "int64") || rz_str_eq(t, "bool") || rz_str_eq(t, "string"))) {
+    if (!(rz_str_eq(t, "int32") || rz_str_eq(t, "int64") || rz_str_eq(t, "bool") ||
+        rz_str_eq(t, "string"))) {
       rzpp_fail(g, d->fat[i], "{T}.{d->fnames->items[i]}: type {t} is not supported by @resource — use int32, int64, bool or string");
       return false;
     }
@@ -90,19 +94,42 @@ fn rzpp_resource_fields(g: RzppGen*, d: RzppDecl*) -> bool {
 }
 
 fn rzpp_is_action(nm: string) -> bool {
-  return rz_str_eq(nm, "create") || rz_str_eq(nm, "read") || rz_str_eq(nm, "update") || rz_str_eq(nm, "destroy") || rz_str_eq(nm, "action");
+  return rz_str_eq(nm, "create") ||
+    rz_str_eq(nm, "read") ||
+    rz_str_eq(nm, "update") ||
+    rz_str_eq(nm, "destroy") ||
+    rz_str_eq(nm, "action");
 }
 
-// The accept mask of @create(...) / @update(...); -1 after failing.
+// the accept mask of @create(...) / @update(...), -1 after failing.
 fn rzpp_accept(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*) -> int64 {
   var params: RzStrList* = rz_str_split(RZPP_PARAMS, 32);
   var mask: int64 = 0;
   for k in 0..dc->args->len {
     var name: string = dc->args->items[k];
     var f: int64 = rzpp_field(g, d, dc, name);
-    if (f < 0) { mask = -1; break; }
-    if (f == 0) { rzpp_fail(g, dc->at, "@{dc->name}: `id` is assigned by the data layer — remove it from the list"); mask = -1; break; }
-    if (rzpp_list_index(params, name) >= 0) { rzpp_fail(g, dc->at, "@{dc->name}: field `{name}` clashes with a parameter of the generated {d->snake}_{dc->name} — rename the field"); mask = -1; break; }
+    if (f < 0) {
+      mask = -1;
+      break;
+    }
+    if (f == 0) {
+      rzpp_fail(
+        g,
+        dc->at,
+        "@{dc->name}: `id` is assigned by the data layer — remove it from the list"
+      );
+      mask = -1;
+      break;
+    }
+    if (rzpp_list_index(params, name) >= 0) {
+      rzpp_fail(
+        g,
+        dc->at,
+        "@{dc->name}: field `{name}` clashes with a parameter of the generated {d->snake}_{dc->name} — rename the field"
+      );
+      mask = -1;
+      break;
+    }
     mask = mask | ((int64)1 << f);
   }
   rz_strlist_free(params);
@@ -113,7 +140,14 @@ fn rzpp_length_deco(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, body: RzBuf*, def:
   if (!rzpp_nargs(g, dc, 2, "@{dc->name}(field, n)")) { return false; }
   var j: int64 = rzpp_string_field(g, d, dc, dc->args->items[0]);
   if (j < 0) { return false; }
-  if (!rzpp_is_int(dc->args->items[1])) { rzpp_fail(g, dc->at, "@{dc->name}: `{dc->args->items[1]}` is not a byte count — write an integer >= 0"); return false; }
+  if (!rzpp_is_int(dc->args->items[1])) {
+    rzpp_fail(
+      g,
+      dc->at,
+      "@{dc->name}: `{dc->args->items[1]}` is not a byte count — write an integer >= 0"
+    );
+    return false;
+  }
   rz_buf_add(body, "  rz__attr_{dc->name}({def}, {j}, {dc->args->items[1]});\n");
   return true;
 }
@@ -122,11 +156,25 @@ fn rzpp_custom_deco(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, body: RzBuf*, def:
   if (!rzpp_nargs(g, dc, 2, "@action(name, change_fn)")) { return false; }
   var an: string = dc->args->items[0];
   var cf: string = dc->args->items[1];
-  if (!rzpp_is_snake(an)) { rzpp_fail(g, dc->at, "@action: `{an}` is not a snake_case name — write e.g. @action(mark_done, {cf})"); return false; }
+  if (!rzpp_is_snake(an)) {
+    rzpp_fail(
+      g,
+      dc->at,
+      "@action: `{an}` is not a snake_case name — write e.g. @action(mark_done, {cf})"
+    );
+    return false;
+  }
   var reserved: RzStrList* = rz_str_split(RZPP_GENERATED, 32);
   var clash: bool = rzpp_list_index(reserved, an) >= 0;
   rz_strlist_free(reserved);
-  if (clash) { rzpp_fail(g, dc->at, "@action({an}, ...): {d->snake}_{an} is generated by raize already — pick another action name"); return false; }
+  if (clash) {
+    rzpp_fail(
+      g,
+      dc->at,
+      "@action({an}, ...): {d->snake}_{an} is generated by raize already — pick another action name"
+    );
+    return false;
+  }
   var sig: int64 = rz_str_find(g->src, "fn {cf}(");
   var typed: bool = sig >= 0;
   if (typed) {
@@ -142,8 +190,14 @@ fn rzpp_custom_deco(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, body: RzBuf*, def:
   return true;
 }
 
-// Emits the statement that records decorator `dc` in note_resource(); false on error.
-fn rzpp_resource_deco(g: RzppGen*, d: RzppDecl*, dc: RzppDeco*, body: RzBuf*, actions: RzStrList*) -> bool {
+// emits the statement that records decorator `dc` in note_resource(), false on error.
+fn rzpp_resource_deco(
+  g: RzppGen*,
+  d: RzppDecl*,
+  dc: RzppDeco*,
+  body: RzBuf*,
+  actions: RzStrList*
+) -> bool {
   var nm: string = dc->name;
   var def: string = "&{d->name}__def";
   if (rzpp_is_action(nm)) {
@@ -219,10 +273,15 @@ fn rzpp_emit_create(d: RzppDecl*, dc: RzppDeco*, out: RzBuf*, ex: string) {
   rzpp_accept_parts(d, dc, ins, &p);
   rzpp_in(ins, "id", "receives the new id; may be 0");
   rzpp_in(ins, "errs", RZPP_ERRS);
-  rzpp_contract(out, "Creates a {T} from the accepted fields (strings trimmed, then validated); the other fields are zero.", ins,
+  rzpp_contract(
+    out,
+    "Creates a {T} from the accepted fields (strings trimmed, then validated); the other fields are zero.",
+    ins,
     "RZ_OK; RZ_E_INVALID (messages in errs); RZ_E_FULL; RZ_E_NOMEM; RZ_E_USAGE when dl is 0 or stores another resource; {RZPP_LAYER_E}",
-    "nothing kept: strings are borrowed for the call and the layer copies them", RZPP_THREAD,
-    "var id: int64 = 0;\nvar errs: RzErrors;\nvar rc: int32 = {s}_create(dl{rz_buf_str(p.sample)}, &id, &errs);");
+    "nothing kept: strings are borrowed for the call and the layer copies them",
+    RZPP_THREAD,
+    "var id: int64 = 0;\nvar errs: RzErrors;\nvar rc: int32 = {s}_create(dl{rz_buf_str(p.sample)}, &id, &errs);"
+  );
   rz_buf_add(out, "{ex}fn {s}_create(dl: RzDataLayer*{rz_buf_str(p.params)}, id: int64*, errs: RzErrors*) -> int32 {{\n  var rec: {T};\n  memset((rawptr)&rec, 0, (int64)sizeof({T}));\n{rz_buf_str(p.sets)}  return rz__create(dl, {s}_resource(), (rawptr)&rec, id, errs);\n}\n");
   rzpp_accept_free(&p);
 }
@@ -236,10 +295,15 @@ fn rzpp_emit_update(d: RzppDecl*, dc: RzppDeco*, mask: int64, out: RzBuf*, ex: s
   var p: RzppAccept;
   rzpp_accept_parts(d, dc, ins, &p);
   rzpp_in(ins, "errs", RZPP_ERRS);
-  rzpp_contract(out, "Sets every accepted field of the {T} with this id (strings trimmed), validates the whole record and stores it atomically; unaccepted fields keep their values.", ins,
+  rzpp_contract(
+    out,
+    "Sets every accepted field of the {T} with this id (strings trimmed), validates the whole record and stores it atomically; unaccepted fields keep their values.",
+    ins,
     "RZ_OK; RZ_E_NOT_FOUND; RZ_E_INVALID (messages in errs; nothing stored); RZ_E_NOMEM; RZ_E_USAGE when dl is 0 or stores another resource; {RZPP_LAYER_E}",
-    "nothing kept: strings are borrowed for the call and the layer copies them", RZPP_THREAD,
-    "var errs: RzErrors;\nvar rc: int32 = {s}_update(dl, id{rz_buf_str(p.sample)}, &errs);");
+    "nothing kept: strings are borrowed for the call and the layer copies them",
+    RZPP_THREAD,
+    "var errs: RzErrors;\nvar rc: int32 = {s}_update(dl, id{rz_buf_str(p.sample)}, &errs);"
+  );
   rz_buf_add(out, "{ex}fn {s}_update(dl: RzDataLayer*, id: int64{rz_buf_str(p.params)}, errs: RzErrors*) -> int32 {{\n  var rec: {T};\n  memset((rawptr)&rec, 0, (int64)sizeof({T}));\n{rz_buf_str(p.sets)}  return rz__update(dl, {s}_resource(), id, (rawptr)&rec, {mask}, errs, (rawptr)0, (RzArena*)0);\n}\n");
   rzpp_accept_free(&p);
 }
@@ -250,25 +314,42 @@ fn rzpp_emit_read(d: RzppDecl*, out: RzBuf*, ex: string) {
   var ins: RzBuf* = rz_buf_new();
   rzpp_in(ins, "dl", RZPP_DL);
   rzpp_in(ins, "arena", "receives the records and their strings (ctx->arena in a handler)");
-  rzpp_contract(out, "Every {T}, in id order, copied into `arena`.", ins,
+  rzpp_contract(
+    out,
+    "Every {T}, in id order, copied into `arena`.",
+    ins,
     "the list; count 0 when there are none or on RZ_E_USAGE (dl is 0 or stores another resource), RZ_E_NOMEM (arena full) or a layer error",
-    "the items and their strings belong to `arena`; nothing views the layer", RZPP_THREAD,
-    "var list: {T}List = {s}_read(dl, ctx->arena);\nfor i in 0..list.count {{ var r: {T}* = &list.items[i]; }");
+    "the items and their strings belong to `arena`; nothing views the layer",
+    RZPP_THREAD,
+    "var list: {T}List = {s}_read(dl, ctx->arena);\nfor i in 0..list.count {{ var r: {T}* = &list.items[i]; }"
+  );
   rz_buf_add(out, "{ex}fn {s}_read(dl: RzDataLayer*, arena: RzArena*) -> {T}List {{\n  var recs: RzRecords;\n  rz__read(dl, {s}_resource(), &recs, arena);\n  var list: {T}List;\n  list.items = ({T}*)recs.items;\n  list.count = recs.count;\n  return list;\n}\n");
   ins = rz_buf_new();
   rzpp_in(ins, "dl", RZPP_DL);
   rzpp_in(ins, "id", "the {T} to load");
   rzpp_in(ins, "out", "receives the record");
   rzpp_in(ins, "arena", "receives its strings (ctx->arena in a handler)");
-  rzpp_contract(out, "Loads the {T} with this id into `out`.", ins,
+  rzpp_contract(
+    out,
+    "Loads the {T} with this id into `out`.",
+    ins,
     "RZ_OK; RZ_E_NOT_FOUND; RZ_E_NOMEM (arena full); RZ_E_USAGE when dl is 0 or stores another resource; RZ_E_DATA_LAYER from other layers",
-    "`out`'s strings belong to `arena` (on an error they are \"\")", RZPP_THREAD,
-    "var r: {T};\nif ({s}_get(dl, 1, &r, ctx->arena) == RZ_OK) {{ }");
+    "`out`'s strings belong to `arena` (on an error they are \"\")",
+    RZPP_THREAD,
+    "var r: {T};\nif ({s}_get(dl, 1, &r, ctx->arena) == RZ_OK) {{ }"
+  );
   rz_buf_add(out, "{ex}fn {s}_get(dl: RzDataLayer*, id: int64, out: {T}*, arena: RzArena*) -> int32 {{\n  return rz__get(dl, {s}_resource(), id, (rawptr)out, arena);\n}\n");
   ins = rz_buf_new();
   rzpp_in(ins, "dl", RZPP_DL);
-  rzpp_contract(out, "Number of {T} records stored.", ins, "the count; 0 when dl is 0 or stores another resource (no RZ_E_* codes)",
-    "nothing", RZPP_THREAD, "var n: int32 = {s}_count(dl);");
+  rzpp_contract(
+    out,
+    "Number of {T} records stored.",
+    ins,
+    "the count; 0 when dl is 0 or stores another resource (no RZ_E_* codes)",
+    "nothing",
+    RZPP_THREAD,
+    "var n: int32 = {s}_count(dl);"
+  );
   rz_buf_add(out, "{ex}fn {s}_count(dl: RzDataLayer*) -> int32 {{\n  return rz__count(dl, {s}_resource());\n}\n");
 }
 
@@ -279,9 +360,15 @@ fn rzpp_emit_destroy(d: RzppDecl*, out: RzBuf*, ex: string) {
   rzpp_in(ins, "dl", RZPP_DL);
   rzpp_in(ins, "id", "the {T} to remove");
   rzpp_in(ins, "errs", RZPP_ERRS);
-  rzpp_contract(out, "Removes the {T} with this id.", ins,
+  rzpp_contract(
+    out,
+    "Removes the {T} with this id.",
+    ins,
     "RZ_OK; RZ_E_NOT_FOUND; RZ_E_USAGE when dl is 0 or stores another resource; RZ_E_DATA_LAYER from other layers",
-    "nothing; the layer frees its copy", RZPP_THREAD, "var rc: int32 = {s}_destroy(dl, id, 0);");
+    "nothing; the layer frees its copy",
+    RZPP_THREAD,
+    "var rc: int32 = {s}_destroy(dl, id, 0);"
+  );
   rz_buf_add(out, "{ex}fn {s}_destroy(dl: RzDataLayer*, id: int64, errs: RzErrors*) -> int32 {{\n  return rz__destroy(dl, {s}_resource(), id, errs);\n}\n");
 }
 
@@ -296,10 +383,15 @@ fn rzpp_emit_custom(d: RzppDecl*, dc: RzppDeco*, out: RzBuf*, ex: string) {
   rzpp_in(ins, "dl", RZPP_DL);
   rzpp_in(ins, "id", "the {T} to change");
   rzpp_in(ins, "errs", RZPP_ERRS);
-  rzpp_contract(out, "Runs action {an}: loads the {T}, applies {cf}, validates and stores it atomically.", ins,
+  rzpp_contract(
+    out,
+    "Runs action {an}: loads the {T}, applies {cf}, validates and stores it atomically.",
+    ins,
     "RZ_OK; RZ_E_NOT_FOUND; RZ_E_INVALID (messages in errs; nothing stored); RZ_E_NOMEM; RZ_E_USAGE when dl is 0 or stores another resource; RZ_E_DATA_LAYER from other layers",
-    "nothing", "any; {cf} runs inside the layer's lock, so it must only edit fields",
-    "var errs: RzErrors;\nvar rc: int32 = {s}_{an}(dl, id, &errs);");
+    "nothing",
+    "any; {cf} runs inside the layer's lock, so it must only edit fields",
+    "var errs: RzErrors;\nvar rc: int32 = {s}_{an}(dl, id, &errs);"
+  );
   rz_buf_add(out, "{ex}fn {s}_{an}(dl: RzDataLayer*, id: int64, errs: RzErrors*) -> int32 {{\n  return rz__action(dl, {s}_resource(), \"{an}\", id, errs, (rawptr)0, (RzArena*)0);\n}\n");
 }
 
@@ -314,7 +406,15 @@ fn rzpp_emit_interface(d: RzppDecl*, masks: int64*, out: RzBuf*, ex: string) {
   }
 }
 
-fn rzpp_api_route(out: RzBuf*, routes: RzBuf*, T: string, what: string, call: string, verb: string, suffix: string) {
+fn rzpp_api_route(
+  out: RzBuf*,
+  routes: RzBuf*,
+  T: string,
+  what: string,
+  call: string,
+  verb: string,
+  suffix: string
+) {
   rzpp_glue(out, "{verb} <base>{suffix}.");
   rz_buf_add(out, "fn {T}__api_{what}(ctx: RzContext*) -> int32 {{\n  return {call};\n}\n");
   rz_buf_add(routes, "  rz__app_route(app, \"{verb}\", base, \"{suffix}\", &{T}__api_{what});\n");
@@ -373,10 +473,15 @@ fn rzpp_emit_head(d: RzppDecl*, body: RzBuf*, out: RzBuf*, ex: string) {
   rz_buf_add(out, "var {T}__layer: RzDataLayer* = 0;\n");
   rzpp_glue(out, "Records every field of {T} as the compiler laid it out.");
   rz_buf_add(out, "fn {T}__init_fields(def: RzResourceDef*) {{\n  comptime for f in typeof({T}).fields {{\n    rz__resource_field(def, f.name, f.type.kind, (int64)f.offset, (int64)f.type.size);\n  }\n}\n");
-  rzpp_contract(out, "The definition of resource {T}: fields, validations and actions. Built on the first call, static afterwards.", rz_buf_new(),
-    "the static definition (never 0)", "nothing; never free it",
+  rzpp_contract(
+    out,
+    "The definition of resource {T}: fields, validations and actions. Built on the first call, static afterwards.",
+    rz_buf_new(),
+    "the static definition (never 0)",
+    "nothing; never free it",
     "first call on the main thread during declaration; any thread afterwards",
-    "var dl: RzDataLayer* = rz_mem_layer(app, {s}_resource(), 100);");
+    "var dl: RzDataLayer* = rz_mem_layer(app, {s}_resource(), 100);"
+  );
   rz_buf_add(out, "{ex}fn {s}_resource() -> RzResourceDef* {{\n  if (rz__resource_ready(&{T}__def)) {{ return &{T}__def; }\n  rz__resource_begin(&{T}__def, \"{s}\", \"{T}\", (int64)sizeof({T}));\n  {T}__init_fields(&{T}__def);\n{rz_buf_str(body)}  rz__resource_end(&{T}__def);\n  return &{T}__def;\n}\n");
 }
 
@@ -387,7 +492,11 @@ export fn rzpp_resource(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   var masks: int64[32];
   for k in 0..d->n {
     var dc: RzppDeco* = &d->decos[k];
-    if (!rzpp_resource_deco(g, d, dc, body, actions)) { rz_buf_free(body); rz_strlist_free(actions); return; }
+    if (!rzpp_resource_deco(g, d, dc, body, actions)) {
+      rz_buf_free(body);
+      rz_strlist_free(actions);
+      return;
+    }
     masks[k] = 0;
     if (rz_str_eq(dc->name, "update")) { masks[k] = rzpp_accept(g, d, dc); }
   }
@@ -400,10 +509,15 @@ export fn rzpp_resource(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   }
   var gen: RzStrList* = rz_str_split(RZPP_GENERATED, 32);
   for k in 0..gen->len {
-    if (!rzpp_failed(g)) { rzpp_free_name(g, d->decos[0].at, "{d->snake}_{gen->items[k]}", "@resource {d->name}"); }
+    if (!rzpp_failed(g)) {
+      rzpp_free_name(g, d->decos[0].at, "{d->snake}_{gen->items[k]}", "@resource {d->name}");
+    }
   }
   rz_strlist_free(gen);
-  if (rzpp_failed(g)) { rz_buf_free(body); return; }
+  if (rzpp_failed(g)) {
+    rz_buf_free(body);
+    return;
+  }
   var ex: string = "";
   if (d->exported) { ex = "export "; }
   rzpp_emit_head(d, body, out, ex);

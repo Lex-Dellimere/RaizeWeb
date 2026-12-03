@@ -64,7 +64,10 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var hopts: RzHubOpts = rz_hub_opts_default();
   hopts.max_message = 65536;
   g_hub = rz_hub_new(hopts);
-  if (g_hub == 0 || rz_hub_start(g_hub) != 0) { println("hub_app: hub failed"); return 1; }
+  if (g_hub == 0 || rz_hub_start(g_hub) != 0) {
+    println("hub_app: hub failed");
+    return 1;
+  }
   g_echo = (RzHubHandler*)calloc(1, sizeof(RzHubHandler));
   g_echo->on_open = &echo_open;
   g_echo->on_message = &echo_message;
@@ -73,13 +76,19 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   g_router = rz_router_new();
   var a0: int32 = rz_router_add(g_router, "GET", "/", &h_index);
   var a1: int32 = rz_router_add(g_router, "GET", "/socket", &h_socket);
-  if (g_router == 0 || a0 != RZ_OK || a1 != RZ_OK) { println("hub_app: routes failed"); return 2; }
+  if (g_router == 0 || a0 != RZ_OK || a1 != RZ_OK) {
+    println("hub_app: routes failed");
+    return 2;
+  }
 
   var opts: RzServerOpts = rz_server_opts_default();
   opts.port = port;
   opts.workers = 4;
   var srv: RzServer* = rz_server_new(opts);
-  if (srv == 0 || rz_server_set_handler(srv, &handle) != 0) { println("hub_app: server failed"); return 3; }
+  if (srv == 0 || rz_server_set_handler(srv, &handle) != 0) {
+    println("hub_app: server failed");
+    return 3;
+  }
 
   var th: int64 = CreateThread(0, 0, &ticker, 0, 0, 0);
   println("hub_app: listening on {port}");

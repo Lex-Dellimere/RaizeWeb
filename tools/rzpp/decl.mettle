@@ -27,4 +27,3 @@ export fn rzpp_decl_has(d: RzppDecl*, name: string) -> bool {
   }
   return false;
 }
-

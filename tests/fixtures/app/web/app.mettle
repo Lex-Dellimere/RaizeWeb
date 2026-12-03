@@ -8,7 +8,9 @@ var g_ann: WebUser;
 var g_ticks: int32 = 0;
 
 fn web_signed_in(ctx: RzContext*) -> int32 {
-  if (!rz_str_eq(rz_ctx_cookie(ctx, "sid"), "s3cret")) { return rz_ctx_redirect(ctx, 303, "/login"); }
+  if (!rz_str_eq(rz_ctx_cookie(ctx, "sid"), "s3cret")) {
+    return rz_ctx_redirect(ctx, 303, "/login");
+  }
   rz_ctx_set_user(ctx, (rawptr)&g_ann);
   return RZ_OK;
 }
@@ -43,9 +45,15 @@ fn web_conn(ctx: RzContext*) -> int32 {
 fn web_login(ctx: RzContext*) -> int32 {
   var o: RzCookie = rz_cookie_defaults();
   o.max_age_s = 3600;
-  if (rz_ctx_set_cookie(ctx, "sid", "s3cret", o) != RZ_OK) { return rz_ctx_text(ctx, 500, "sid refused\n"); }
-  if (rz_ctx_set_cookie(ctx, "theme", "dark", rz_cookie_defaults()) != RZ_OK) { return rz_ctx_text(ctx, 500, "theme refused\n"); }
-  if (rz_ctx_set_cookie(ctx, "bad", "a;b", o) != RZ_E_INVALID) { return rz_ctx_text(ctx, 500, "bad value accepted\n"); }
+  if (rz_ctx_set_cookie(ctx, "sid", "s3cret", o) != RZ_OK) {
+    return rz_ctx_text(ctx, 500, "sid refused\n");
+  }
+  if (rz_ctx_set_cookie(ctx, "theme", "dark", rz_cookie_defaults()) != RZ_OK) {
+    return rz_ctx_text(ctx, 500, "theme refused\n");
+  }
+  if (rz_ctx_set_cookie(ctx, "bad", "a;b", o) != RZ_E_INVALID) {
+    return rz_ctx_text(ctx, 500, "bad value accepted\n");
+  }
   return rz_ctx_text(ctx, 200, "signed in\n");
 }
 

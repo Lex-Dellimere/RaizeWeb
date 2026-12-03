@@ -94,7 +94,7 @@ fn fx_prune(ctx: rawptr, before: int64) -> int32 {
   return n;
 }
 
-// Fills `s` with the process's test store (created on first use, never freed).
+// fills `s` with the process's test store (created on first use, never freed).
 export fn fx_store_bind(s: SesStore*) {
   if (g_fx.recs == 0) {
     g_fx.recs = (SesRecord*)calloc((int64)FX_CAP, sizeof(SesRecord));

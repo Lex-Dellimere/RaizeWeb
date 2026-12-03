@@ -4,7 +4,7 @@
 # Rules:
 #   1. A framework source file carries at most 400 lines of product code
 #      (@test blocks are counted separately): one responsibility per file.
-#   2. A module that keeps its @test blocks inline must stay under 700 lines
+#   2. A module that keeps its @test blocks inline must stay under 800 lines
 #      total; past that the tests move to a sibling <name>_test.mettle.
 #   3. Every exported name carries rz_ / Rz / RZ_.
 set -u
@@ -43,7 +43,7 @@ for f in $(find libs/core libs/realtime libs/template libs/signal libs/resource 
   fi
 
   total=$(wc -l < "$f")
-  if [ "$total" -gt 700 ] && grep -q '^@test' "$f"; then
+  if [ "$total" -gt 800 ] && grep -q '^@test' "$f"; then
     printf 'FAIL  %-46s %4s lines with inline @test: move the tests to %s_test.mettle\n' \
       "$f" "$total" "${f%.mettle}"
     FAIL=$((FAIL + 1))

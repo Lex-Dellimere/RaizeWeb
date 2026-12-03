@@ -3,15 +3,31 @@
 import "raize_core/str/str";
 
 export fn rzpp_in(b: RzBuf*, name: string, what: string) {
-  if (b->len == 0) { rz_buf_add(b, "/// in:      "); } else { rz_buf_add(b, "///          "); }
+  if (b->len == 0) {
+    rz_buf_add(b, "/// in:      ");
+  } else {
+    rz_buf_add(b, "///          ");
+  }
   rz_buf_add(b, "{name}  {what}\n");
 }
 
-// Writes a contract and frees `ins`. `example` holds lines without the "///   " prefix,
+// writes a contract and frees `ins`. `example` holds lines without the "///   " prefix,
 // separated by newlines.
-export fn rzpp_contract(out: RzBuf*, summary: string, ins: RzBuf*, returns: string, owns: string, thread: string, example: string) {
+export fn rzpp_contract(
+  out: RzBuf*,
+  summary: string,
+  ins: RzBuf*,
+  returns: string,
+  owns: string,
+  thread: string,
+  example: string
+) {
   rz_buf_add(out, "/// {summary}\n///\n");
-  if (ins->len == 0) { rz_buf_add(out, "/// in:      nothing\n"); } else { rz_buf_add(out, rz_buf_str(ins)); }
+  if (ins->len == 0) {
+    rz_buf_add(out, "/// in:      nothing\n");
+  } else {
+    rz_buf_add(out, rz_buf_str(ins));
+  }
   rz_buf_add(out, "/// returns: {returns}\n/// owns:    {owns}\n/// thread:  {thread}\n/// example:\n");
   var lines: RzStrList* = rz_str_split(example, 10);
   for i in 0..lines->len { rz_buf_add(out, "///   {lines->items[i]}\n"); }

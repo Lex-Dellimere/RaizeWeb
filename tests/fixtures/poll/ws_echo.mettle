@@ -58,7 +58,10 @@ fn slot_flush(i: int32) {
     var n: int64 = rz_sys_send(s->fd, out->data, out->len);
     if (n == RZ_EINTR) { continue; }
     if (n == RZ_EAGAIN) { break; }
-    if (n <= 0) { slot_close(i); return; }
+    if (n <= 0) {
+      slot_close(i);
+      return;
+    }
     if (s->ws != 0) {
       rz_ws_conn_wrote(s->ws, n);
     } else {
@@ -138,7 +141,10 @@ fn slot_read(i: int32) {
     var n: int64 = rz_sys_recv(g_slots[i].fd, &buf[0], 16384);
     if (n == RZ_EINTR) { continue; }
     if (n == RZ_EAGAIN) { break; }
-    if (n <= 0) { slot_close(i); return; }
+    if (n <= 0) {
+      slot_close(i);
+      return;
+    }
     if (g_slots[i].ws == 0) {
       slot_http(i, &buf[0], n);
     } else {
@@ -153,7 +159,10 @@ fn do_accept(listen_fd: int64) {
     if (fd < 0) { return; }
     var i: int32 = 0;
     while (i < SLOTS && g_slots[i].used) { i = i + 1; }
-    if (i == SLOTS) { rz_sys_close(fd); continue; }
+    if (i == SLOTS) {
+      rz_sys_close(fd);
+      continue;
+    }
     var s: EchoSlot* = &g_slots[i];
     s->fd = fd;
     s->used = true;
@@ -183,12 +192,18 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   if (argc > 1) { port = (int32)rz_str_to_int(rz_str_from_c(argv[1])); }
   var err: int32 = 0;
   var lfd: int64 = rz_listen(port, 64, &err);
-  if (lfd < 0) { print("listen failed: {err}\n"); return 1; }
+  if (lfd < 0) {
+    print("listen failed: {err}\n");
+    return 1;
+  }
   rz_sys_set_nonblock(lfd);
   g_poll = rz_poll_new(256);
   g_arena = rz_arena_new();
   g_slots = (EchoSlot*)calloc((int64)SLOTS, sizeof(EchoSlot));
-  if (g_poll == 0 || g_arena == 0 || g_slots == 0) { print("init failed\n"); return 1; }
+  if (g_poll == 0 || g_arena == 0 || g_slots == 0) {
+    print("init failed\n");
+    return 1;
+  }
   rz_poll_add(g_poll, lfd, RZ_EPOLLIN, LISTEN_TAG);
   var th: int64 = CreateThread(0, 0, &ticker, 0, 0, 0);
   print("ws_echo listening on {port}\n");
@@ -215,7 +230,9 @@ fn main(argc: int32, argv: cstring*) -> int32 {
       } else if (e.tag >= 1 && e.tag <= (int64)SLOTS) {
         var i: int32 = (int32)(e.tag - 1);
         if (g_slots[i].used) {
-          if ((e.events & (RZ_EPOLLIN | RZ_EPOLLRDHUP | RZ_EPOLLHUP | RZ_EPOLLERR)) != 0) { slot_read(i); }
+          if ((e.events & (RZ_EPOLLIN | RZ_EPOLLRDHUP | RZ_EPOLLHUP | RZ_EPOLLERR)) != 0) {
+            slot_read(i);
+          }
         }
       }
       k = k + 1;

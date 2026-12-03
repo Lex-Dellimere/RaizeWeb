@@ -6,7 +6,10 @@ import "src";
 
 fn rzpp_payload_ok(t: string) -> bool {
   if (t.length == 0) { return true; }
-  return rz_str_eq(t, "int32") || rz_str_eq(t, "int64") || rz_str_eq(t, "bool") || rz_str_eq(t, "string");
+  return rz_str_eq(t, "int32") ||
+    rz_str_eq(t, "int64") ||
+    rz_str_eq(t, "bool") ||
+    rz_str_eq(t, "string");
 }
 
 fn rzpp_emit_json(out: RzBuf*, name: string, vnames: RzStrList*, vtypes: RzStrList*) {
@@ -33,7 +36,9 @@ fn rzpp_emit_json(out: RzBuf*, name: string, vnames: RzStrList*, vtypes: RzStrLi
       rz_buf_add(out, "rz_buf_add_byte(b, 44); ");
       if (rz_str_eq(t, "string")) { rz_buf_add(out, "rz_signal_arg_put_str(b, v); "); }
       if (rz_str_eq(t, "bool")) { rz_buf_add(out, "rz_signal_arg_put_bool(b, v); "); }
-      if (rz_str_eq(t, "int32") || rz_str_eq(t, "int64")) { rz_buf_add(out, "rz_buf_add_int(b, (int64)v); "); }
+      if (rz_str_eq(t, "int32") || rz_str_eq(t, "int64")) {
+        rz_buf_add(out, "rz_buf_add_int(b, (int64)v); ");
+      }
     }
     rz_buf_add(out, "rz_buf_add_byte(b, 93); }\n");
     rz_buf_free(open);
@@ -52,7 +57,7 @@ fn rzpp_emit_put(out: RzBuf*, name: string) {
   rz_buf_add(out, "__json(b, m);\n  rz_html_put_text(h, i, rz_buf_str(b));\n  rz_buf_free(b);\n}\n");
 }
 
-// NameMsg__publish(topic, m): any thread; every instance listening on topic
+// NameMsg__publish(topic, m), callable from any thread, every instance listening on topic
 // gets m through its update().
 fn rzpp_emit_publish(out: RzBuf*, name: string) {
   rz_buf_add(out, "fn ");
@@ -140,14 +145,27 @@ fn rzpp_find_update(src: string, enum_name: string, out_fn: string*, out_state: 
 fn rzpp_default_variant(out: RzBuf*, v: string, t: string) {
   rz_buf_add(out, v);
   if (t.length == 0) { return; }
-  if (rz_str_eq(t, "string")) { rz_buf_add(out, "(\"\")"); return; }
-  if (rz_str_eq(t, "bool")) { rz_buf_add(out, "(false)"); return; }
+  if (rz_str_eq(t, "string")) {
+    rz_buf_add(out, "(\"\")");
+    return;
+  }
+  if (rz_str_eq(t, "bool")) {
+    rz_buf_add(out, "(false)");
+    return;
+  }
   rz_buf_add(out, "((");
   rz_buf_add(out, t);
   rz_buf_add(out, ")0)");
 }
 
-fn rzpp_emit_signal(out: RzBuf*, name: string, update: string, state: string, v0: string, t0: string) {
+fn rzpp_emit_signal(
+  out: RzBuf*,
+  name: string,
+  update: string,
+  state: string,
+  v0: string,
+  t0: string
+) {
   rz_buf_add(out, "fn ");
   rz_buf_add(out, name);
   rz_buf_add(out, "__handle(state: rawptr, name: string, value: string) -> int32 {{\n  var m: ");
@@ -185,10 +203,15 @@ export fn rzpp_messages(g: RzppGen*, out: RzBuf*) {
     while (i < (int64)src.length && rzpp_ident_char((int32)src.chars[i])) { i = i + 1; }
     var name: string = rz_str_sub(src, ns, i);
     var open: int64 = rz_str_find_byte_from(src, 123, i);
-    var line_ok: bool = (at == 0 || src.chars[at - 1] == 10 || rz_char_is_space((int32)src.chars[at - 1])) && !rzpp_in_comment(src, at);
+    var line_ok: bool =
+      (at == 0 || src.chars[at - 1] == 10 || rz_char_is_space((int32)src.chars[at - 1])) &&
+      !rzpp_in_comment(src, at);
     if (line_ok && rz_str_ends(name, "Msg") && open > 0) {
       var close: int64 = rzpp_match_brace(src, open);
-      if (close < 0) { rzpp_fail(g, at, "unclosed enum {name}"); return; }
+      if (close < 0) {
+        rzpp_fail(g, at, "unclosed enum {name}");
+        return;
+      }
       var vnames: RzStrList* = rz_strlist_new();
       var vtypes: RzStrList* = rz_strlist_new();
       var parts: RzStrList* = rz_str_split(rz_str_sub(src, open + 1, close), 44);

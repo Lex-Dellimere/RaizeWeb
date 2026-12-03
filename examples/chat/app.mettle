@@ -1,4 +1,4 @@
-// Phoenix-style channels on raize.
+// phoenix-style channels on raize.
 
 import "std/io";
 import "std/mem";
@@ -29,7 +29,8 @@ fn room_join(ctx: RzChanCtx*, payload: string) -> int32 {
   var a: RzArena* = rz_arena_new();
   var user: string = "anon";
   var got: string = rz_str_empty();
-  if (rz_json_get_str(payload, "user", &got, a) && got.length > 0 && (int64)got.length <= NAME_MAX) {
+  if (rz_json_get_str(payload, "user", &got, a) && got.length > 0 &&
+      (int64)got.length <= NAME_MAX) {
     user = got;
   }
   var cm: ChatMember* = (ChatMember*)calloc(1, sizeof(ChatMember));
@@ -129,20 +130,32 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   if (argc > 1) { port = (int32)rz_str_to_int(rz_str_from_c(argv[1])); }
 
   var hub: RzHub* = rz_hub_new(rz_hub_opts_default());
-  if (hub == 0 || rz_hub_start(hub) != 0) { println("chat: hub failed"); return 1; }
+  if (hub == 0 || rz_hub_start(hub) != 0) {
+    println("chat: hub failed");
+    return 1;
+  }
   g_chans = rz_chan_router_new(hub, 0);
-  if (g_chans == 0) { println("chat: channels failed"); return 1; }
+  if (g_chans == 0) {
+    println("chat: channels failed");
+    return 1;
+  }
   rz_chan_define(g_chans, "room:*", &room_join, &room_in, &room_leave);
 
   g_router = rz_router_new();
   var a0: int32 = rz_router_add(g_router, "GET", "/", &h_index);
   var a1: int32 = rz_router_add(g_router, "GET", "/socket/websocket", &h_socket);
-  if (g_router == 0 || a0 != RZ_OK || a1 != RZ_OK) { println("chat: routes failed"); return 2; }
+  if (g_router == 0 || a0 != RZ_OK || a1 != RZ_OK) {
+    println("chat: routes failed");
+    return 2;
+  }
 
   var opts: RzServerOpts = rz_server_opts_default();
   opts.port = port;
   var srv: RzServer* = rz_server_new(opts);
-  if (srv == 0 || rz_server_set_handler(srv, &handle) != 0) { println("chat: server failed"); return 3; }
+  if (srv == 0 || rz_server_set_handler(srv, &handle) != 0) {
+    println("chat: server failed");
+    return 3;
+  }
 
   var th: int64 = CreateThread(0, 0, &ticker, 0, 0, 0);
   println("chat: listening on 127.0.0.1:{port}");

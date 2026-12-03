@@ -124,7 +124,9 @@ fn t_errs(e: RzConfigErrors*) {
   if (rz_config_set_e(&c, "RAISE_PORT", "8080", &e) != RZ_CFG_E_UNKNOWN_KEY) { return 4; }
   var n: int32 = rz_config_error_count(&e);
   if (n != 1) { return 5; }
-  if (!rz_str_eq(rz_config_error_text(&e, n - 1), "RAISE_PORT: unknown config variable")) { return 6; }
+  if (!rz_str_eq(rz_config_error_text(&e, n - 1), "RAISE_PORT: unknown config variable")) {
+    return 6;
+  }
   return 0;
 }
 
@@ -259,10 +261,38 @@ fn t_errs(e: RzConfigErrors*) {
 }
 
 @test fn t_strerror_exact() -> int32 {
-  if (!rz_str_eq(rz_config_strerror(RZ_CFG_E_PORT), "RAIZE_PORT: not a number or out of range (allowed 1..65535)")) { return 1; }
-  if (!rz_str_eq(rz_config_strerror(RZ_CFG_E_WORKERS), "RAIZE_WORKERS: not a number or out of range (allowed 1..64)")) { return 2; }
-  if (!rz_str_eq(rz_config_strerror(RZ_CFG_E_MAX_BODY), "RAIZE_MAX_BODY_BYTES: not a number or out of range (allowed 1024..67108864)")) { return 3; }
-  if (!rz_str_eq(rz_config_strerror(RZ_CFG_E_FROZEN), "config: frozen after startup; load/set/validate refused")) { return 4; }
+  if (
+    !rz_str_eq(
+      rz_config_strerror(RZ_CFG_E_PORT),
+      "RAIZE_PORT: not a number or out of range (allowed 1..65535)"
+    )
+  ) {
+    return 1;
+  }
+  if (
+    !rz_str_eq(
+      rz_config_strerror(RZ_CFG_E_WORKERS),
+      "RAIZE_WORKERS: not a number or out of range (allowed 1..64)"
+    )
+  ) {
+    return 2;
+  }
+  if (
+    !rz_str_eq(
+      rz_config_strerror(RZ_CFG_E_MAX_BODY),
+      "RAIZE_MAX_BODY_BYTES: not a number or out of range (allowed 1024..67108864)"
+    )
+  ) {
+    return 3;
+  }
+  if (
+    !rz_str_eq(
+      rz_config_strerror(RZ_CFG_E_FROZEN),
+      "config: frozen after startup; load/set/validate refused"
+    )
+  ) {
+    return 4;
+  }
   if (!rz_str_contains(rz_config_strerror(999), "unknown")) { return 5; }
   return 0;
 }

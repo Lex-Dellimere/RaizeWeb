@@ -1,5 +1,5 @@
-// tools/rzpp/deco: finds rz decorators, checks their spelling, strips them and hands each decorated struct to its generator.
-// Stripping overwrites each decorator with spaces, so every byte keeps its offset and every line its number.
+// tools/rzpp/deco: finds rz decorators, checks their spelling, strips them, hands each struct on.
+// stripping overwrites each decorator with spaces, so every byte keeps its offset and line.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -24,7 +24,7 @@ fn rzpp_min3(a: int32, b: int32, c: int32) -> int32 {
   return m;
 }
 
-// Edit distance between two short names (decorator names are < 32 bytes).
+// edit distance between two short names (decorator names are < 32 bytes).
 fn rzpp_distance(a: string, b: string) -> int32 {
   var row: int32[33];
   var n: int64 = (int64)b.length;
@@ -50,7 +50,10 @@ fn rzpp_closest(name: string) -> string {
   var bd: int32 = 99;
   for i in 0..known->len {
     var d: int32 = rzpp_distance(name, known->items[i]);
-    if (d < bd) { bd = d; best = known->items[i]; }
+    if (d < bd) {
+      bd = d;
+      best = known->items[i];
+    }
   }
   rz_strlist_free(known);
   return best;
@@ -90,7 +93,12 @@ fn rzpp_parse_line(g: RzppGen*, d: RzppDecl*, at: int64, end: int64) {
     i = rzpp_skip_blank(src, i);
     if (i >= end) { break; }
     if (src.chars[i] == 47 && i + 1 < end && src.chars[i + 1] == 47) { break; }
-    if (src.chars[i] != 64 || d->n >= 32) { if (d->bad_at < 0) { d->bad_at = i; } return; }
+    if (src.chars[i] != 64 || d->n >= 32) {
+      if (d->bad_at < 0) {
+        d->bad_at = i;
+      }
+      return;
+    }
     var ns: int64 = i + 1;
     var k: int64 = ns;
     while (k < end && rzpp_ident_char((int32)src.chars[k])) { k = k + 1; }
@@ -101,7 +109,12 @@ fn rzpp_parse_line(g: RzppGen*, d: RzppDecl*, at: int64, end: int64) {
     d->n = d->n + 1;
     if (k < end && src.chars[k] == 40) {
       var close: int64 = rz_str_find_byte_from(src, 41, k);
-      if (close < 0 || close > end) { if (d->bad_at < 0) { d->bad_at = i; } return; }
+      if (close < 0 || close > end) {
+        if (d->bad_at < 0) {
+          d->bad_at = i;
+        }
+        return;
+      }
       var parts: RzStrList* = rz_str_split(rz_str_sub(src, k + 1, close), 44);
       for p in 0..parts->len {
         var a: string = rzpp_trim(parts->items[p]);
@@ -117,16 +130,28 @@ fn rzpp_parse_line(g: RzppGen*, d: RzppDecl*, at: int64, end: int64) {
 fn rzpp_parse_fields(g: RzppGen*, d: RzppDecl*, open: int64) -> bool {
   var src: string = g->src;
   var close: int64 = rzpp_match_brace(src, open);
-  if (close < 0) { rzpp_fail(g, d->at, "struct {d->name} is never closed"); return false; }
+  if (close < 0) {
+    rzpp_fail(g, d->at, "struct {d->name} is never closed");
+    return false;
+  }
   var i: int64 = open + 1;
   while (i < close) {
     var e: int64 = i;
-    while (e < close && src.chars[e] != 59 && src.chars[e] != 10 && !(src.chars[e] == 47 && src.chars[e + 1] == 47)) { e = e + 1; }
+    while (e < close && src.chars[e] != 59 && src.chars[e] != 10 &&
+        !(src.chars[e] == 47 && src.chars[e + 1] == 47)) {
+      e = e + 1;
+    }
     var piece: string = rzpp_trim(rz_str_sub(src, i, e));
     if (piece.length > 0) {
       var colon: int64 = rz_str_find_byte(piece, 58);
-      if (colon <= 0) { rzpp_fail(g, i, "struct {d->name}: expected `name: type;`"); return false; }
-      if (d->fnames->len >= 32) { rzpp_fail(g, i, "struct {d->name}: more than 32 fields"); return false; }
+      if (colon <= 0) {
+        rzpp_fail(g, i, "struct {d->name}: expected `name: type;`");
+        return false;
+      }
+      if (d->fnames->len >= 32) {
+        rzpp_fail(g, i, "struct {d->name}: more than 32 fields");
+        return false;
+      }
       d->fat[d->fnames->len] = i + rz_str_find(rz_str_sub(src, i, e), piece);
       rz_strlist_push(d->fnames, rzpp_trim(rz_str_sub(piece, 0, colon)));
       rz_strlist_push(d->ftypes, rzpp_trim(rz_str_from(piece, colon + 1)));
@@ -141,7 +166,10 @@ fn rzpp_parse_struct(g: RzppGen*, d: RzppDecl*, from: int64) -> bool {
   var src: string = g->src;
   var i: int64 = from;
   while (i < (int64)src.length && rz_char_is_space((int32)src.chars[i])) { i = i + 1; }
-  if (rz_str_starts(rz_str_from(src, i), "export ")) { d->exported = true; i = rzpp_skip_blank(src, i + 7); }
+  if (rz_str_starts(rz_str_from(src, i), "export ")) {
+    d->exported = true;
+    i = rzpp_skip_blank(src, i + 7);
+  }
   if (!rz_str_starts(rz_str_from(src, i), "struct ")) {
     rzpp_fail(g, d->decos[0].at, "@{d->decos[0].name} must be directly above a struct — move it onto the struct it describes");
     return false;
@@ -153,7 +181,10 @@ fn rzpp_parse_struct(g: RzppGen*, d: RzppDecl*, from: int64) -> bool {
   d->name = rz_str_sub(src, ns, k);
   d->snake = rzpp_snake(d->name);
   var open: int64 = rz_str_find_byte_from(src, 123, k);
-  if (open < 0) { rzpp_fail(g, i, "struct {d->name} has no body"); return false; }
+  if (open < 0) {
+    rzpp_fail(g, i, "struct {d->name} has no body");
+    return false;
+  }
   return rzpp_parse_fields(g, d, open);
 }
 
@@ -167,8 +198,22 @@ fn rzpp_decl_run(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   }
   var res: bool = rzpp_decl_has(d, "resource");
   var sig: bool = rzpp_decl_has(d, "signal");
-  if (res && sig) { rzpp_fail(g, d->decos[0].at, "struct {d->name} is both @resource and @signal — keep the data in a resource and put a layer in the Signal's state"); return; }
-  if (!res && !sig) { rzpp_fail(g, d->decos[0].at, "@{d->decos[0].name} needs @resource on the same struct — add @resource above it"); return; }
+  if (res && sig) {
+    rzpp_fail(
+      g,
+      d->decos[0].at,
+      "struct {d->name} is both @resource and @signal — keep the data in a resource and put a layer in the Signal's state"
+    );
+    return;
+  }
+  if (!res && !sig) {
+    rzpp_fail(
+      g,
+      d->decos[0].at,
+      "@{d->decos[0].name} needs @resource on the same struct — add @resource above it"
+    );
+    return;
+  }
   if (g->imported && !d->exported) {
     rzpp_fail(g, d->at, "struct {d->name} is in an imported file, so the app cannot call what rzpp generates for it — write `export struct {d->name}`");
     return;

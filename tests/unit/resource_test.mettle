@@ -6,7 +6,14 @@ import "raize_core/core/status";
 import "raize_core/context/arena";
 import "raize_resource/resource";
 
-struct TNote { id: int64; title: string; body: string; n: int32; big: int64; flag: bool; }
+struct TNote {
+  id: int64;
+  title: string;
+  body: string;
+  n: int32;
+  big: int64;
+  flag: bool;
+}
 
 const T_TITLE: int32 = 1;
 const T_BODY: int32 = 2;
@@ -62,7 +69,9 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (def.fields[0].kind != RZ_KIND_INT64 || (def.fields[0].flags & RZ_FIELD_PK) == 0) { return 3; }
   if (def.fields[1].kind != RZ_KIND_STRING || def.fields[3].kind != RZ_KIND_INT32) { return 4; }
   if (def.fields[4].kind != RZ_KIND_INT64 || def.fields[5].kind != RZ_KIND_BOOL) { return 5; }
-  if (def.fields[1].min_len != 3 || def.fields[1].max_len != 10 || def.fields[2].min_len != -1) { return 6; }
+  if (def.fields[1].min_len != 3 || def.fields[1].max_len != 10 || def.fields[2].min_len != -1) {
+    return 6;
+  }
   if (rz__resource_action(&def, RZ__ACTION_UPDATE, "") < 0) { return 7; }
   if (rz__resource_action(&def, RZ__ACTION_CUSTOM, "bump") < 0) { return 8; }
   if (rz__resource_action(&def, RZ__ACTION_CUSTOM, "nope") >= 0) { return 9; }
@@ -130,7 +139,9 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   if (rz_error_text(&e, "a").length != (uint64)RZ_ERROR_TEXT_MAX) { return 7; }
   rz_errors_clear(&e);
   if (rz_errors_count(&e) != 0 || !rz_str_eq(rz_error_text(&e, "a"), "")) { return 8; }
-  if (rz__errors_code(&e, RZ_E_NOT_FOUND) != RZ_E_NOT_FOUND || e.code != RZ_E_NOT_FOUND) { return 9; }
+  if (rz__errors_code(&e, RZ_E_NOT_FOUND) != RZ_E_NOT_FOUND || e.code != RZ_E_NOT_FOUND) {
+    return 9;
+  }
   return 0;
 }
 
@@ -144,13 +155,17 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   var r: TNote;
   var id: int64 = 0;
   t_rec(&r, "  hello  ", " b ", -5, (int64)6000000000, true);
-  if (rz__create(dl, &def, (rawptr)&r, &id, &e) != RZ_OK || id != 1 || e.code != RZ_OK) { return 2; }
+  if (rz__create(dl, &def, (rawptr)&r, &id, &e) != RZ_OK || id != 1 || e.code != RZ_OK) {
+    return 2;
+  }
   var out: TNote;
   if (rz__get(dl, &def, 1, (rawptr)&out, a) != RZ_OK) { return 3; }
   if (!rz_str_eq(out.title, "hello") || !rz_str_eq(out.body, "b")) { return 4; }
   if (out.n != -5 || out.big != (int64)6000000000 || !out.flag || out.id != 1) { return 5; }
   t_rec(&r, "x", "", 0, (int64)0, false);
-  if (rz__create(dl, &def, (rawptr)&r, &id, &e) != RZ_E_INVALID || e.code != RZ_E_INVALID) { return 6; }
+  if (rz__create(dl, &def, (rawptr)&r, &id, &e) != RZ_E_INVALID || e.code != RZ_E_INVALID) {
+    return 6;
+  }
   if (rz__count(dl, &def) != 1) { return 7; }
   t_rec(&r, "second", "", 0, (int64)0, false);
   if (rz__create(dl, &def, (rawptr)&r, 0, 0) != RZ_OK) { return 8; }
@@ -167,7 +182,9 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   var other: RzResourceDef;
   t_def(&other, false);
   if (rz__create((RzDataLayer*)0, &def, (rawptr)&r, 0, &e) != RZ_E_USAGE) { return 16; }
-  if (rz__create(dl, &other, (rawptr)&r, 0, &e) != RZ_E_USAGE || e.code != RZ_E_USAGE) { return 17; }
+  if (rz__create(dl, &other, (rawptr)&r, 0, &e) != RZ_E_USAGE || e.code != RZ_E_USAGE) {
+    return 17;
+  }
   if (rz__count((RzDataLayer*)0, &def) != 0) { return 18; }
   rz_arena_free(a);
   rz_data_layer_free(dl);
@@ -186,22 +203,38 @@ fn t_rec(r: TNote*, title: string, body: string, n: int32, big: int64, flag: boo
   rz__create(dl, &def, (rawptr)&r, 0, 0);
   t_rec(&r, "  new  ", "zzz", 99, (int64)99, true);
   if (rz__update(dl, &def, 1, (rawptr)&r, (int64)34, &e, (rawptr)&out, a) != RZ_OK) { return 1; }
-  if (!rz_str_eq(out.title, "new") || !rz_str_eq(out.body, "b") || out.n != 7 || !out.flag) { return 2; }
+  if (!rz_str_eq(out.title, "new") || !rz_str_eq(out.body, "b") || out.n != 7 || !out.flag) {
+    return 2;
+  }
   t_rec(&r, "", "", 0, (int64)12345, false);
-  if (rz__update(dl, &def, 1, (rawptr)&r, (int64)16, &e, (rawptr)0, (RzArena*)0) != RZ_OK) { return 3; }
+  if (rz__update(dl, &def, 1, (rawptr)&r, (int64)16, &e, (rawptr)0, (RzArena*)0) != RZ_OK) {
+    return 3;
+  }
   rz__get(dl, &def, 1, (rawptr)&out, a);
   if (out.big != (int64)70 || !rz_str_eq(out.title, "new") || out.id != 1) { return 4; }
   t_rec(&r, "ab", "toolong", 1, (int64)0, false);
-  if (rz__update(dl, &def, 1, (rawptr)&r, (int64)46, &e, (rawptr)0, (RzArena*)0) != RZ_E_INVALID) { return 5; }
-  if (rz_errors_count(&e) != 2 || !rz_str_eq(rz_error_text(&e, "title"), "is too short (at least 3)")) { return 6; }
+  if (rz__update(dl, &def, 1, (rawptr)&r, (int64)46, &e, (rawptr)0, (RzArena*)0) != RZ_E_INVALID) {
+    return 5;
+  }
+  if (rz_errors_count(&e) != 2 ||
+      !rz_str_eq(rz_error_text(&e, "title"), "is too short (at least 3)")) {
+    return 6;
+  }
   rz__get(dl, &def, 1, (rawptr)&out, a);
   if (!rz_str_eq(out.title, "new") || !rz_str_eq(out.body, "b") || out.n != 7) { return 7; }
-  if (rz__update(dl, &def, 9, (rawptr)&r, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_NOT_FOUND) { return 8; }
-  if (rz__update(dl, &def, 1, (rawptr)0, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_USAGE) { return 9; }
+  if (rz__update(dl, &def, 9, (rawptr)&r, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_NOT_FOUND) {
+    return 8;
+  }
+  if (rz__update(dl, &def, 1, (rawptr)0, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_USAGE) {
+    return 9;
+  }
   var plain: RzResourceDef;
   t_def(&plain, false);
   var dl2: RzDataLayer* = rz_mem_layer_new(&plain, 1);
-  if (rz__update(dl2, &plain, 1, (rawptr)&r, (int64)2, &e, (rawptr)0, (RzArena*)0) != RZ_E_UNSUPPORTED) { return 10; }
+  if (rz__update(dl2, &plain, 1, (rawptr)&r, (int64)2, &e, (rawptr)0, (RzArena*)0) !=
+      RZ_E_UNSUPPORTED) {
+    return 10;
+  }
   rz_data_layer_free(dl2);
   rz_arena_free(a);
   rz_data_layer_free(dl);

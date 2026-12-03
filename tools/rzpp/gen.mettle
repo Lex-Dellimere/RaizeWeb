@@ -226,9 +226,15 @@ fn rzpp_hole_if(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
       return;
     }
     var open: int64 = rzpp_top_brace(scope, pos);
-    if (open < 0) { rzpp_fail(g, pos, "an {{if} branch is `{{ markup }`"); return; }
+    if (open < 0) {
+      rzpp_fail(g, pos, "an {{if} branch is `{{ markup }`");
+      return;
+    }
     var close: int64 = rzpp_match_brace(scope, open);
-    if (close < 0) { rzpp_fail(g, open, "unclosed `{{` in an {{if} hole"); return; }
+    if (close < 0) {
+      rzpp_fail(g, open, "unclosed `{{` in an {{if} hole");
+      return;
+    }
     if (has_cond) {
       rz_buf_add(n->code, "if (");
       rz_buf_add(n->code, rzpp_trim(rz_str_sub(src, pos, open)));
@@ -254,11 +260,17 @@ fn rzpp_hole_if(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
 fn rzpp_hole(g: RzppGen*, n: RzppNode*, open: int64, end: int64) -> int64 {
   var src: string = g->src;
   var close: int64 = rzpp_match_brace(src, open);
-  if (close < 0 || close >= end) { rzpp_fail(g, open, "unclosed `{{`"); return end; }
+  if (close < 0 || close >= end) {
+    rzpp_fail(g, open, "unclosed `{{`");
+    return end;
+  }
   var a: int64 = rzpp_skip_space(src, open + 1, close);
   var b: int64 = rzpp_trim_end(src, a, close);
   var inner: string = rz_str_sub(src, a, b);
-  if (inner.length == 0) { rzpp_fail(g, open, "empty `{{}` hole"); return close + 1; }
+  if (inner.length == 0) {
+    rzpp_fail(g, open, "empty `{{}` hole");
+    return close + 1;
+  }
   if (rz_str_starts(inner, "for ")) {
     rzpp_hole_for(g, n, a, b);
   } else if (rz_str_starts(inner, "if ")) {
@@ -315,16 +327,34 @@ fn rzpp_tag(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   rz_buf_add(n->cur, rz_str_sub(src, at, i));
   while (i < end && !rzpp_failed(g)) {
     var c: int32 = (int32)src.chars[i];
-    if (rz_char_is_space(c)) { rz_buf_add_byte(n->cur, c); i = i + 1; continue; }
-    if (c == 62) { rz_buf_add_byte(n->cur, c); i = i + 1; break; }
-    if (c == 47 && i + 1 < end && src.chars[i + 1] == 62) { rz_buf_add(n->cur, "/>"); i = i + 2; break; }
+    if (rz_char_is_space(c)) {
+      rz_buf_add_byte(n->cur, c);
+      i = i + 1;
+      continue;
+    }
+    if (c == 62) {
+      rz_buf_add_byte(n->cur, c);
+      i = i + 1;
+      break;
+    }
+    if (c == 47 && i + 1 < end && src.chars[i + 1] == 62) {
+      rz_buf_add(n->cur, "/>");
+      i = i + 2;
+      break;
+    }
     var an: int64 = i;
     while (i < end && rzpp_attr_char((int32)src.chars[i])) { i = i + 1; }
-    if (i == an) { rzpp_fail(g, i, "unexpected character in a tag"); return end; }
+    if (i == an) {
+      rzpp_fail(g, i, "unexpected character in a tag");
+      return end;
+    }
     var aname: string = rz_str_sub(src, an, i);
     if (i + 1 < end && src.chars[i] == 61 && src.chars[i + 1] == 123) {
       var close: int64 = rzpp_match_brace(src, i + 1);
-      if (close < 0 || close >= end) { rzpp_fail(g, i, "unclosed `{{` in an attribute"); return end; }
+      if (close < 0 || close >= end) {
+        rzpp_fail(g, i, "unclosed `{{` in an attribute");
+        return end;
+      }
       var expr: string = rzpp_trim(rz_str_sub(src, i + 2, close));
       if (rz_str_starts(aname, "on:")) {
         rzpp_event(g, n, rz_str_from(aname, 3), an, expr);
@@ -344,20 +374,26 @@ fn rzpp_tag(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
       i = i + 1;
       if (i < end && (src.chars[i] == 34 || src.chars[i] == 39)) {
         var q: int64 = rz_str_find_byte_from(src, (int32)src.chars[i], i + 1);
-        if (q < 0 || q >= end) { rzpp_fail(g, i, "unclosed attribute value"); return end; }
+        if (q < 0 || q >= end) {
+          rzpp_fail(g, i, "unclosed attribute value");
+          return end;
+        }
         rz_buf_add(n->cur, rz_str_sub(src, i, q + 1));
         i = q + 1;
       }
     }
   }
   if (rz_str_eq_ci(name, "script") || rz_str_eq_ci(name, "style")) {
-    // Raw text: braces here are JS or CSS, not holes.
+    // raw text: braces here are JS or CSS, not holes.
     var close_tag: RzBuf* = rz_buf_new();
     rz_buf_add(close_tag, "</");
     rz_buf_add(close_tag, name);
     var ct: int64 = rz_str_find_from(src, rz_buf_str(close_tag), i);
     rz_buf_free(close_tag);
-    if (ct < 0 || ct > end) { rzpp_fail(g, at, "<{name}> is never closed"); return end; }
+    if (ct < 0 || ct > end) {
+      rzpp_fail(g, at, "<{name}> is never closed");
+      return end;
+    }
     rz_buf_add(n->cur, rz_str_sub(src, i, ct));
     i = ct;
   }
@@ -370,7 +406,10 @@ fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   var name_start: int64 = i;
   while (i < end && rzpp_ident_char((int32)src.chars[i])) { i = i + 1; }
   var name: string = rz_str_sub(src, name_start, i);
-  if (name.length == 0) { rzpp_fail(g, at, "a component tag is `<.name ...>`"); return end; }
+  if (name.length == 0) {
+    rzpp_fail(g, at, "a component tag is `<.name ...>`");
+    return end;
+  }
   var params: RzStrList* = rzpp_fn_params(src, name);
   if (params == 0) {
     rzpp_fail(g, at, "component <.{name}> needs `fn {name}(...)` in the same file");
@@ -380,8 +419,15 @@ fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
   var self_closing: bool = false;
   while (i < end && !rzpp_failed(g)) {
     i = rzpp_skip_space(src, i, end);
-    if (i + 1 < end && src.chars[i] == 47 && src.chars[i + 1] == 62) { self_closing = true; i = i + 2; break; }
-    if (i < end && src.chars[i] == 62) { i = i + 1; break; }
+    if (i + 1 < end && src.chars[i] == 47 && src.chars[i + 1] == 62) {
+      self_closing = true;
+      i = i + 2;
+      break;
+    }
+    if (i < end && src.chars[i] == 62) {
+      i = i + 1;
+      break;
+    }
     var an: int64 = i;
     while (i < end && rzpp_ident_char((int32)src.chars[i])) { i = i + 1; }
     var aname: string = rz_str_sub(src, an, i);
@@ -393,12 +439,18 @@ fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
     var value: string = rz_str_empty();
     if (src.chars[i] == 34) {
       var q: int64 = rz_str_find_byte_from(src, 34, i + 1);
-      if (q < 0 || q >= end) { rzpp_fail(g, i, "unclosed attribute string"); return end; }
+      if (q < 0 || q >= end) {
+        rzpp_fail(g, i, "unclosed attribute string");
+        return end;
+      }
       value = rz_str_sub(src, i, q + 1);
       i = q + 1;
     } else if (src.chars[i] == 123) {
       var c: int64 = rzpp_match_brace(src, i);
-      if (c < 0 || c >= end) { rzpp_fail(g, i, "unclosed `{{` in an attribute"); return end; }
+      if (c < 0 || c >= end) {
+        rzpp_fail(g, i, "unclosed `{{` in an attribute");
+        return end;
+      }
       value = rzpp_trim(rz_str_sub(src, i + 1, c));
       i = c + 1;
     } else {
@@ -406,7 +458,10 @@ fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
       return end;
     }
     var p: int64 = rzpp_list_index(params, aname);
-    if (p < 0) { rzpp_fail(g, an, "{name}() has no parameter `{aname}`"); return end; }
+    if (p < 0) {
+      rzpp_fail(g, an, "{name}() has no parameter `{aname}`");
+      return end;
+    }
     args[p] = value;
   }
   if (!self_closing && !rzpp_failed(g)) {
@@ -417,9 +472,15 @@ fn rzpp_component(g: RzppGen*, n: RzppNode*, at: int64, end: int64) -> int64 {
     var ct: int64 = rz_str_find_from(src, rz_buf_str(close_tag), i);
     var ctlen: int64 = close_tag->len;
     rz_buf_free(close_tag);
-    if (ct < 0 || ct > end) { rzpp_fail(g, at, "<.{name}> is never closed"); return end; }
+    if (ct < 0 || ct > end) {
+      rzpp_fail(g, at, "<.{name}> is never closed");
+      return end;
+    }
     var p: int64 = rzpp_list_index(params, "inner");
-    if (p < 0) { rzpp_fail(g, at, "<.{name}> has children but {name}() has no `inner: RzHtml*`"); return end; }
+    if (p < 0) {
+      rzpp_fail(g, at, "<.{name}> has children but {name}() has no `inner: RzHtml*`");
+      return end;
+    }
     var child: RzppNode* = rzpp_node_new(g);
     rzpp_parse(g, child, i, ct);
     rzpp_emit_node(g, child, n->code);
@@ -466,15 +527,24 @@ export fn rzpp_parse(g: RzppGen*, n: RzppNode*, a: int64, b: int64) {
     }
     if (c == 60 && i + 1 < b) {
       var d: int32 = (int32)src.chars[i + 1];
-      if (d == 46) { i = rzpp_component(g, n, i, b); continue; }
+      if (d == 46) {
+        i = rzpp_component(g, n, i, b);
+        continue;
+      }
       if (rz_str_starts(rz_str_sub(src, i, b), "<!--")) {
         var e: int64 = rz_str_find_from(src, "-->", i);
-        if (e < 0 || e >= b) { rzpp_fail(g, i, "unclosed <!-- comment"); return; }
+        if (e < 0 || e >= b) {
+          rzpp_fail(g, i, "unclosed <!-- comment");
+          return;
+        }
         rz_buf_add(n->cur, rz_str_sub(src, i, e + 3));
         i = e + 3;
         continue;
       }
-      if (rz_char_is_alpha(d)) { i = rzpp_tag(g, n, i, b); continue; }
+      if (rz_char_is_alpha(d)) {
+        i = rzpp_tag(g, n, i, b);
+        continue;
+      }
     }
     rz_buf_add_byte(n->cur, c);
     i = i + 1;

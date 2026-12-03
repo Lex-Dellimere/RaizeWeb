@@ -8,7 +8,14 @@ import "raize";
 @create(title, note, priority, estimate, done) @read @destroy
 @update(title, note, priority, done)
 @action(finish, task_mark_done)
-struct Task { id: int64; title: string; note: string; priority: int32; estimate: int64; done: bool; }
+struct Task {
+  id: int64;
+  title: string;
+  note: string;
+  priority: int32;
+  estimate: int64;
+  done: bool;
+}
 
 fn task_mark_done(t: Task*) {
   t->done = true;
@@ -17,7 +24,11 @@ fn task_mark_done(t: Task*) {
 
 fn rec_text(b: RzBuf*, t: Task*) {
   rz_buf_add(b, " [{t->id} {t->title}|{t->note} p={t->priority} e={t->estimate}");
-  if (t->done) { rz_buf_add(b, " done]"); } else { rz_buf_add(b, " open]"); }
+  if (t->done) {
+    rz_buf_add(b, " done]");
+  } else {
+    rz_buf_add(b, " open]");
+  }
 }
 
 fn selftest(ctx: RzContext*) -> int32 {

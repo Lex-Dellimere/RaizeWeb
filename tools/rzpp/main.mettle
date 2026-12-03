@@ -23,7 +23,11 @@ fn rzpp_prefix(path: string) -> string {
   while (i < (int64)path.length) {
     var c: int32 = (int32)path.chars[i];
     if (c == 46) { break; }
-    if (rzpp_ident_char(c)) { rz_buf_add_byte(b, c); } else { rz_buf_add_byte(b, 95); }
+    if (rzpp_ident_char(c)) {
+      rz_buf_add_byte(b, c);
+    } else {
+      rz_buf_add_byte(b, 95);
+    }
     i = i + 1;
   }
   return rz_buf_take(b);
@@ -57,7 +61,7 @@ export fn rzpp_file(g: RzppGen*) -> string {
       at = rz_str_find_from(src, "html\"\"\"", at + 7);
       continue;
     }
-    // The literal must be the value of a return statement.
+    // the literal must be the value of a return statement.
     var r: int64 = at;
     while (r > 0 && rz_char_is_space((int32)src.chars[r - 1])) { r = r - 1; }
     if (r < 6 || !rz_str_eq(rz_str_sub(src, r - 6, r), "return")) {
@@ -66,10 +70,18 @@ export fn rzpp_file(g: RzppGen*) -> string {
     }
     var body: int64 = at + 7;
     var close: int64 = rz_str_find_from(src, "\"\"\"", body);
-    if (close < 0) { rzpp_fail(g, at, "html\"\"\" is never closed"); break; }
+    if (close < 0) {
+      rzpp_fail(g, at, "html\"\"\" is never closed");
+      break;
+    }
     var semi: int64 = close + 3;
-    while (semi < (int64)src.length && rz_char_is_space((int32)src.chars[semi])) { semi = semi + 1; }
-    if (semi >= (int64)src.length || src.chars[semi] != 59) { rzpp_fail(g, close, "expected `;` after the html literal"); break; }
+    while (semi < (int64)src.length && rz_char_is_space((int32)src.chars[semi])) {
+      semi = semi + 1;
+    }
+    if (semi >= (int64)src.length || src.chars[semi] != 59) {
+      rzpp_fail(g, close, "expected `;` after the html literal");
+      break;
+    }
     rz_buf_add(out, rz_str_sub(src, copied, r - 6));
     rzpp_literal(g, body, close, out);
     var k: int64 = r - 6;
@@ -109,7 +121,10 @@ export fn rzpp_gen_new(src: string, path: string) -> RzppGen* {
 
 fn rzpp_run(entry: string, out: string) -> int32 {
   var p: RzppProject* = rzpp_project_load(entry);
-  if (p->err.length > 0) { println("{p->err}"); return 1; }
+  if (p->err.length > 0) {
+    println("{p->err}");
+    return 1;
+  }
   for i in 0..p->paths->len {
     if (!p->need[i]) { continue; }
     var g: RzppGen* = rzpp_gen_new(p->srcs->items[i], p->paths->items[i]);
@@ -124,7 +139,10 @@ fn rzpp_run(entry: string, out: string) -> int32 {
     var text: string = rzpp_rewrite_imports(p, i, gen);
     var dst: string = rzpp_gen_path(p->paths->items[i]);
     if (i == 0 && out.length > 0) { dst = out; }
-    if (!rzpp_write(dst, text)) { println("rzpp: cannot write {dst}"); return 1; }
+    if (!rzpp_write(dst, text)) {
+      println("rzpp: cannot write {dst}");
+      return 1;
+    }
   }
   return 0;
 }

@@ -59,15 +59,20 @@ fn rzpp_norm(path: string) -> string {
   return rz_buf_take(b);
 }
 
-// The file `import "name";` in `from` refers to, if it is local: owned path, or empty.
+// the local file that import "name" in `from` refers to, an owned path or empty.
 fn rzpp_local_import(from: string, name: string) -> string {
-  if (rz_str_starts(name, "std/") || rz_str_ends(name, ".gen") || name.length == 0) { return rz_str_empty(); }
+  if (rz_str_starts(name, "std/") || rz_str_ends(name, ".gen") || name.length == 0) {
+    return rz_str_empty();
+  }
   var slash: int64 = rz_str_rfind_byte(from, 47);
   var raw: string = "{name}.mettle";
   if (slash >= 0) { raw = "{rz_str_sub(from, 0, slash + 1)}{name}.mettle"; }
   var p: string = rzpp_norm(raw);
   var fp: cstring = fopen(rz_str_c(p), "rb");
-  if (fp == 0) { rz_str_free(p); return rz_str_empty(); }
+  if (fp == 0) {
+    rz_str_free(p);
+    return rz_str_empty();
+  }
   fclose(fp);
   return p;
 }
@@ -118,7 +123,7 @@ export fn rzpp_wants(src: string) -> bool {
   return false;
 }
 
-// Index of the file `import "name"` in paths[from] refers to, or -1 (not local or
+// index of the file `import "name"` in paths[from] refers to, or -1 (not local or
 // not loaded).
 fn rzpp_target(p: RzppProject*, from: int64, name: string) -> int64 {
   var t: string = rzpp_local_import(p->paths->items[from], name);
@@ -134,7 +139,10 @@ export fn rzpp_project_load(entry: string) -> RzppProject* {
   p->srcs = rz_strlist_new();
   p->err = rz_str_empty();
   var src: string = rzpp_read(entry);
-  if (src.length == 0) { p->err = "rzpp: cannot read {entry}"; return p; }
+  if (src.length == 0) {
+    p->err = "rzpp: cannot read {entry}";
+    return p;
+  }
   rz_strlist_push(p->paths, rzpp_norm(entry));
   rz_strlist_push(p->srcs, src);
   var k: int64 = 0;
@@ -145,13 +153,19 @@ export fn rzpp_project_load(entry: string) -> RzppProject* {
     var b: int64 = 0;
     while (rzpp_next_import(s, &at, &a, &b)) {
       var t: string = rzpp_local_import(p->paths->items[k], rz_str_sub(s, a, b));
-      if (t.length == 0 || rzpp_list_index(p->paths, t) >= 0) { rz_str_free(t); continue; }
+      if (t.length == 0 || rzpp_list_index(p->paths, t) >= 0) {
+        rz_str_free(t);
+        continue;
+      }
       if (p->paths->len >= (int64)RZPP_MAX_FILES) {
         p->err = "{p->paths->items[k]}:{rzpp_line_of(s, a)}: more than {RZPP_MAX_FILES} local files — rzpp's entry mode stops here";
         return p;
       }
       var ts: string = rzpp_read(t);
-      if (ts.length == 0) { p->err = "{p->paths->items[k]}:{rzpp_line_of(s, a)}: cannot read {t}"; return p; }
+      if (ts.length == 0) {
+        p->err = "{p->paths->items[k]}:{rzpp_line_of(s, a)}: cannot read {t}";
+        return p;
+      }
       rz_strlist_push(p->paths, t);
       rz_strlist_push(p->srcs, ts);
     }
@@ -170,7 +184,10 @@ export fn rzpp_project_load(entry: string) -> RzppProject* {
       var b: int64 = 0;
       while (!p->need[i] && rzpp_next_import(s, &at, &a, &b)) {
         var j: int64 = rzpp_target(p, i, rz_str_sub(s, a, b));
-        if (j >= 0 && p->need[j]) { p->need[i] = true; changed = true; }
+        if (j >= 0 && p->need[j]) {
+          p->need[i] = true;
+          changed = true;
+        }
       }
     }
   }

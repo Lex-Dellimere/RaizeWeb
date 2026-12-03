@@ -24,7 +24,7 @@ $M --build tests/fixtures/middleware/fault.mettle -o build/rz_mw_fault && ./buil
 | `probe_abi_bad_return.mettle` | **negative**: an indirect call to another module's function that *returns* a `string` | runtime `signal 11`, exit `139`; the direct call on the line before prints `Not Found` |
 
 The two negative probes are the reason no pluggable hook in `framework/middleware`
-takes or returns a struct by value — see the header of `framework/middleware/auth.mettle`
+takes or returns a struct by value, see the header of `framework/middleware/auth.mettle`
 and of `auth_token.mettle`.
 
 `wire.mettle` and `app.mettle` are also the regression harness for the module

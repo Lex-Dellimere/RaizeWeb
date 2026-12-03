@@ -336,15 +336,24 @@ fn main() -> int32 {
   var argv_port: int32 = read_port(0);
   if (argv_port > 0) { cfg.port = argv_port; }
   var frozen: int32 = rz_config_freeze(&cfg);
-  if (frozen != 0) { println("tasks: config freeze failed {frozen}"); return 1; }
+  if (frozen != 0) {
+    println("tasks: config freeze failed {frozen}");
+    return 1;
+  }
   g_max_body = rz_config_max_body(&cfg);
   var port: int32 = cfg.port;
 
   g_store = store_new();
-  if (g_store == 0) { println("tasks: store allocation failed"); return 2; }
+  if (g_store == 0) {
+    println("tasks: store allocation failed");
+    return 2;
+  }
 
   g_template = rz_template_new();
-  if (g_template == 0) { println("tasks: template_new failed"); return 3; }
+  if (g_template == 0) {
+    println("tasks: template_new failed");
+    return 3;
+  }
   var decls: RzVarMap;
   rz_vars_init(&decls);
   rz_vars_set(&decls, "title", "-");
@@ -388,7 +397,10 @@ fn main() -> int32 {
   }
 
   g_router = rz_router_new();
-  if (g_router == 0) { println("tasks: router_new failed"); return 10; }
+  if (g_router == 0) {
+    println("tasks: router_new failed");
+    return 10;
+  }
   var a0: int32 = rz_router_add(g_router, "GET", "/", &h_index);
   var a1: int32 = rz_router_add(g_router, "GET", "/healthz", &h_health);
   var a2: int32 = rz_router_add(g_router, "GET", "/api/tasks", &h_list);
@@ -404,7 +416,10 @@ fn main() -> int32 {
   }
 
   g_chain = rz_chain_new();
-  if (g_chain == 0) { println("tasks: chain_new failed"); return 12; }
+  if (g_chain == 0) {
+    println("tasks: chain_new failed");
+    return 12;
+  }
   var s0: int32 = rz_chain_add(g_chain, "recover", &rz_mw_recover);
   var s1: int32 = rz_chain_add(g_chain, "logging", &rz_mw_logging);
   var s2: int32 = rz_chain_add(g_chain, "cors", &rz_mw_cors);
@@ -421,12 +436,21 @@ fn main() -> int32 {
 
   var opts: RzServerOpts;
   var orc: int32 = rz_config_to_opts(&cfg, &opts);
-  if (orc != RZ_CFG_OK) { println("tasks: config_to_opts failed {orc}"); return 15; }
+  if (orc != RZ_CFG_OK) {
+    println("tasks: config_to_opts failed {orc}");
+    return 15;
+  }
 
   var srv: RzServer* = rz_server_new(opts);
-  if (srv == 0) { println("tasks: server_new failed"); return 16; }
+  if (srv == 0) {
+    println("tasks: server_new failed");
+    return 16;
+  }
   var sh: int32 = rz_server_set_handler(srv, handler);
-  if (sh != 0) { println("tasks: set_handler failed {sh}"); return 17; }
+  if (sh != 0) {
+    println("tasks: set_handler failed {sh}");
+    return 17;
+  }
 
   println("tasks: listening on 127.0.0.1:{port}");
   var rc: int32 = rz_server_run(srv);

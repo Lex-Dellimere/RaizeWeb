@@ -5,7 +5,10 @@ import "raize_template/template";
 
 fn main() -> int32 {
   var t: RzTemplate* = rz_template_new();
-  if (t == 0) { println("refuse: out of memory"); return 1; }
+  if (t == 0) {
+    println("refuse: out of memory");
+    return 1;
+  }
   var decls: RzVarMap;
   rz_vars_init(&decls);
   var rc: int32 = rz_template_load(t, "tests/fixtures/view/templates/broken.html", &decls);

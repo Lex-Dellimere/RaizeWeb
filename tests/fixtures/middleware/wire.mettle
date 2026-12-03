@@ -187,7 +187,10 @@ fn main() -> int32 {
   var t0: int64 = rz_log_now_us();
   var spin: int64 = 0;
   var i: int64 = 0;
-  while (i < 200000) { spin = spin + i; i = i + 1; }
+  while (i < 200000) {
+    spin = spin + i;
+    i = i + 1;
+  }
   var t1: int64 = rz_log_now_us();
   println("clock: t0={t0} t1={t1} spun={spin}");
   check("clock: never goes backwards", t1 >= t0);
@@ -240,8 +243,7 @@ fn main() -> int32 {
   w.path = "/inject";
   w.auth = "Bearer good";
   st = wire_run(w, body);
-  check_int("handler trying to set a CRLF header is refused, request survives",
-            (int64)st, 200);
+  check_int("handler trying to set a CRLF header is refused, request survives", (int64)st, 200);
   check_eq("refused value never reached the table", rz_buf_str(body), "refused\n");
 
   w = wire_req_new();

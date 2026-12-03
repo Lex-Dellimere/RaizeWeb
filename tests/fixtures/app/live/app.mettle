@@ -2,7 +2,11 @@
 
 import "raize";
 
-struct LiveUser { name: string; start: int32; banned: bool; }
+struct LiveUser {
+  name: string;
+  start: int32;
+  banned: bool;
+}
 
 var g_ann: LiveUser;
 var g_bob: LiveUser;
@@ -23,7 +27,12 @@ fn live_guard(ctx: RzContext*) -> int32 {
 }
 
 @signal
-struct Board { who: string; sid: string; path: string; n: int32; }
+struct Board {
+  who: string;
+  sid: string;
+  path: string;
+  n: int32;
+}
 enum BoardMsg { Inc, Set(int32) }
 
 fn board_mount(s: Board*, c: RzConn*) -> int32 {
@@ -37,7 +46,14 @@ fn board_mount(s: Board*, c: RzConn*) -> int32 {
   return RZ_OK;
 }
 fn board_update(s: Board*, msg: BoardMsg) {
-  match (msg) { case Inc: { s->n = s->n + 1; } case Set(v): { s->n = v; } }
+  match (msg) {
+    case Inc: {
+      s->n = s->n + 1;
+    }
+    case Set(v): {
+      s->n = v;
+    }
+  }
 }
 fn board_view(s: Board*) -> RzHtml* {
   return html"""<p class="who">{s->who}</p><p class="sid">{s->sid}</p><p class="path">{s->path}</p><p class="n">{s->n}</p><button on:click={Inc}>+</button>""";
@@ -52,7 +68,14 @@ struct Hits { n: int32; }
 enum HitsMsg { Hit, Reset(int32) }
 fn hits_mount(s: Hits*) { s->n = 5; }
 fn hits_update(s: Hits*, msg: HitsMsg) {
-  match (msg) { case Hit: { s->n = s->n + 1; } case Reset(v): { s->n = v; } }
+  match (msg) {
+    case Hit: {
+      s->n = s->n + 1;
+    }
+    case Reset(v): {
+      s->n = v;
+    }
+  }
 }
 fn hits_view(s: Hits*) -> RzHtml* {
   return html"""<p class="hits">{s->n}</p>""";

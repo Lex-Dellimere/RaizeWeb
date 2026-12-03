@@ -1,4 +1,4 @@
-// raize: the whole app-facing API in one import:  import "raize";
+// raize: the whole app-facing API in one import:  import "raize"
 
 import "std/io";
 import "std/mem";

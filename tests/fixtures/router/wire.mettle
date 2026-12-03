@@ -54,7 +54,10 @@ fn run_req(rt: RzRouter*, verb: string, path: string) -> int32 {
 
 fn main() -> int32 {
   var rt: RzRouter* = rz_router_new();
-  if (rt == 0) { println("router alloc failed"); return 1; }
+  if (rt == 0) {
+    println("router alloc failed");
+    return 1;
+  }
   defer rz_router_free(rt);
   rz_router_set_path_decoded(rt, true);
   if (rz_router_add(rt, "GET", "/", &h_home) != RZ_OK) { return 2; }

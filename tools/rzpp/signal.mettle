@@ -42,7 +42,14 @@ export fn rzpp_signal(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   var s: string = d->snake;
   var at: int64 = d->decos[0].at;
   for k in 0..d->n {
-    if (d->decos[k].args->len != 0) { rzpp_fail(g, d->decos[k].at, "@signal takes no arguments — the names come from the struct: {s}_update, {s}_view"); return; }
+    if (d->decos[k].args->len != 0) {
+      rzpp_fail(
+        g,
+        d->decos[k].at,
+        "@signal takes no arguments — the names come from the struct: {s}_update, {s}_view"
+      );
+      return;
+    }
   }
   if (rz_str_find(g->src, "enum {T}Msg ") < 0 && rz_str_find(g->src, "enum {T}Msg{{") < 0) {
     rzpp_fail(g, at, "@signal {T}: no `enum {T}Msg {{ ... }` in this file — add the messages the page and server send");
@@ -74,16 +81,28 @@ export fn rzpp_signal(g: RzppGen*, d: RzppDecl*, out: RzBuf*) {
   rzpp_in(ins, "app", "the app being declared (from rz_run)");
   rzpp_in(ins, "path", "the page route (GET), e.g. \"/{s}\"; copied");
   rzpp_in(ins, "head", "extra markup for the page's <head> (\"\" for none); copied");
-  rzpp_contract(out, "Mounts Signal {T}: its page at `path`, live over /signal/websocket on topic \"signal:{s}\". Builds every resource of this file first (DECISIONS A5).", ins,
-    "nothing; a bad or duplicate path is reported by rz_run at startup", "nothing kept from the caller",
-    "the declaration function only (main thread, before serving)", "{s}_signal(app, \"/{s}\", \"\");");
+  rzpp_contract(
+    out,
+    "Mounts Signal {T}: its page at `path`, live over /signal/websocket on topic \"signal:{s}\". Builds every resource of this file first (DECISIONS A5).",
+    ins,
+    "nothing; a bad or duplicate path is reported by rz_run at startup",
+    "nothing kept from the caller",
+    "the declaration function only (main thread, before serving)",
+    "{s}_signal(app, \"/{s}\", \"\");"
+  );
   rz_buf_add(out, "{ex}fn {s}_signal(app: RzApp*, path: string, head: string) {{\n  {g->prefix}__resources();\n  rz__app_signal(app, \"{s}\", path, head, (int64)sizeof({T}), &{T}__mount, &{T}Msg__handle, &{T}__view, &{T}__leave);\n}\n");
   ins = rz_buf_new();
   rzpp_in(ins, "topic", "\"{s}\" reaches every {T} page; a topic an instance subscribed to with rz_signal_subscribe reaches those");
   rzpp_in(ins, "m", "the message, delivered through {s}_update on the hub thread; a string payload is copied");
-  rzpp_contract(out, "Delivers `m` to every {T} instance listening on `topic`.", ins,
-    "true when queued; false when the hub's mailbox is full", "nothing kept", "any",
-    "var ok: bool = {s}_publish(\"{s}\", {rzpp_signal_sample(g, T)});");
+  rzpp_contract(
+    out,
+    "Delivers `m` to every {T} instance listening on `topic`.",
+    ins,
+    "true when queued; false when the hub's mailbox is full",
+    "nothing kept",
+    "any",
+    "var ok: bool = {s}_publish(\"{s}\", {rzpp_signal_sample(g, T)});"
+  );
   rz_buf_add(out, "{ex}fn {s}_publish(topic: string, m: {T}Msg) -> bool {{\n  return {T}Msg__publish(topic, m);\n}\n");
 }
 

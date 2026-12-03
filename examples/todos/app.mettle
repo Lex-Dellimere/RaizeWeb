@@ -30,7 +30,9 @@ struct Todos {
   nudges: int32;
 }
 
-enum TodosMsg { Draft(string), Add, Toggle(int32), Remove(int32), ClearDone, Nudge, Tick(int32), Nudged(int32) }
+enum TodosMsg {
+  Draft(string), Add, Toggle(int32), Remove(int32), ClearDone, Nudge, Tick(int32), Nudged(int32)
+}
 
 fn todos_set_draft(s: Todos*, text: string) {
   if (s->draft.length > 0) { rz_str_free(s->draft); }
@@ -210,21 +212,33 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   if (argc > 1) { port = (int32)rz_str_to_int(rz_str_from_c(argv[1])); }
 
   var hub: RzHub* = rz_hub_new(rz_hub_opts_default());
-  if (hub == 0 || rz_hub_start(hub) != 0) { println("todos: hub failed"); return 1; }
+  if (hub == 0 || rz_hub_start(hub) != 0) {
+    println("todos: hub failed");
+    return 1;
+  }
   g_chans = rz_chan_router_new(hub, 0);
   var d: int32 = TodosMsg__signal(g_chans, "todos", &todos_mount, &todos_view, &todos_leave);
-  if (g_chans == 0 || d != 0) { println("todos: signal setup failed"); return 1; }
+  if (g_chans == 0 || d != 0) {
+    println("todos: signal setup failed");
+    return 1;
+  }
 
   g_router = rz_router_new();
   var a0: int32 = rz_router_add(g_router, "GET", "/todos", &h_todos);
   var a1: int32 = rz_router_add(g_router, "GET", "/signal/websocket", &h_socket_chans);
   var a2: int32 = rz_router_add(g_router, "GET", "/rz/signal.js", &rz_signal_js);
-  if (a0 != RZ_OK || a1 != RZ_OK || a2 != RZ_OK) { println("todos: routes failed"); return 2; }
+  if (a0 != RZ_OK || a1 != RZ_OK || a2 != RZ_OK) {
+    println("todos: routes failed");
+    return 2;
+  }
 
   var opts: RzServerOpts = rz_server_opts_default();
   opts.port = port;
   var srv: RzServer* = rz_server_new(opts);
-  if (srv == 0 || rz_server_set_handler(srv, &handle) != 0) { println("todos: server failed"); return 3; }
+  if (srv == 0 || rz_server_set_handler(srv, &handle) != 0) {
+    println("todos: server failed");
+    return 3;
+  }
   var th: int64 = CreateThread(0, 0, &ticker, 0, 0, 0);
   println("todos: listening on 127.0.0.1:{port}");
   var rc: int32 = rz_server_run(srv);

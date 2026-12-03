@@ -44,10 +44,10 @@ for f in app counter notes; do
   [ -f "$DIR/$f.gen.mettle" ] && ok "$f.gen.mettle generated" || bad "$f.gen.mettle" "missing"
 done
 [ ! -e "$DIR/util.gen.mettle" ] && ok "util.mettle (no decorators/html) left alone" || bad "util.gen.mettle" "should not exist"
-same_line "$DIR/app.gen.mettle" 12 'import "counter.gen";'
-same_line "$DIR/app.gen.mettle" 13 'import "notes.gen";'
-same_line "$DIR/app.gen.mettle" 14 'import "util";'
-same_line "$DIR/counter.gen.mettle" 7 'import "util";'
+same_line "$DIR/app.gen.mettle" 5 'import "counter.gen";'
+same_line "$DIR/app.gen.mettle" 6 'import "notes.gen";'
+same_line "$DIR/app.gen.mettle" 7 'import "util";'
+same_line "$DIR/counter.gen.mettle" 5 'import "util";'
 n=$(grep -n '^fn counter_view' "$DIR/counter.mettle" | cut -d: -f1)
 same_line "$DIR/counter.gen.mettle" "$n" 'fn counter_view(s: Counter*) -> RzHtml* {'
 grep -A1 '^export fn counter_signal' "$DIR/counter.gen.mettle" | grep -q '  multi_counter__resources();' \

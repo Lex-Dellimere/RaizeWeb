@@ -137,9 +137,15 @@ fn main() -> int32 {
   opts.buf_cap = 16384;
   opts.backlog = 64;
   var srv: RzServer* = rz_server_new(opts);
-  if (srv == 0) { println("mwapp: server_new failed"); return 6; }
+  if (srv == 0) {
+    println("mwapp: server_new failed");
+    return 6;
+  }
   var sh: int32 = rz_server_set_handler(srv, handler);
-  if (sh != 0) { println("mwapp: set_handler failed {sh}"); return 7; }
+  if (sh != 0) {
+    println("mwapp: set_handler failed {sh}");
+    return 7;
+  }
 
   println("mwapp: listening on 127.0.0.1:{port}");
   var run: int32 = rz_server_run(srv);
